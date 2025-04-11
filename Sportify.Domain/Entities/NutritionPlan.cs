@@ -4,9 +4,18 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Sportify.Domain.Entities
+namespace Sportify.Domain.Entities;
+
+public class NutritionPlan
 {
-    internal class NutritionPlan
-    {
-    }
+    public int Id { get; set; }
+
+    public string Team { get; set; } = null!;
+    public string FileName { get; set; } = null!;
+
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+
+    public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
 }
+
