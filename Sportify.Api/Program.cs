@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Sportify.Api.Data;
 using Sportify.Api.Identity;
 using Sportify.Infrastructure.Persistence;
 using System.Text;
@@ -72,5 +73,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+using (var scope = app.Services.CreateScope())
+{
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    await IdentityDataSeeder.SeedRolesAsync(roleManager);
+}
 
 app.Run();
