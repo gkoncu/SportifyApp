@@ -12,10 +12,8 @@ namespace Sportify.Domain.Entities
 
         public string Name { get; set; } = null!;
 
-        public Guid? CoachId { get; set; } // ApplicationUser.Id
+        public Guid? CoachId { get; set; }
         public Guid? TeacherId { get; set; }
-
-        public ICollection<ApplicationUser>? Students { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
