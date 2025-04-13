@@ -12,10 +12,6 @@ namespace Sportify.Api.Controllers;
 [Authorize(Roles = "admin")]
 public class AnnouncementController (AppDbContext _dbContext) : ControllerBase
 {
-    private static readonly List<Announcement> _announcements = new();
-
-    // id üretimini db ye ver!
-    private static int _nextId = 1;
 
     [HttpGet]
     public async Task<IActionResult> GetAll()
