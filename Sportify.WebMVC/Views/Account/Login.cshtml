@@ -1,0 +1,18 @@
+﻿@model Sportify.WebMVC.Models.LoginViewModel
+
+<h2>Giriş Yap</h2>
+
+<form asp-action="Login" method="post">
+    <label asp-for="EmailOrPhone"></label>
+    <input asp-for="EmailOrPhone" />
+    <br />
+    <label asp-for="Password"></label>
+    <input asp-for="Password" type="password" />
+    <br />
+    <button type="submit">Giriş</button>
+</form>
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <p style="color:red">Hatalı giriş.</p>
+}
