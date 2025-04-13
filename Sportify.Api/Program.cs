@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -7,10 +7,19 @@ using Sportify.Api.Identity;
 using Sportify.Infrastructure.Persistence;
 using System.Text;
 using Microsoft.OpenApi.Models;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+    {
+        policy.RequireClaim(ClaimTypes.Role, "admin");
+    });
+});
 
 builder.Services.AddEndpointsApiExplorer();
 
@@ -25,7 +34,7 @@ builder.Services.AddSwaggerGen(options =>
         Scheme = "Bearer",
         BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "JWT Authorization header. �rnek: 'Bearer eyJhbGci...'"
+        Description = "JWT Authorization header. Örnek: 'Bearer eyJhbGci...'"
     });
 
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
@@ -80,7 +89,27 @@ builder.Services.AddAuthentication(options =>
         ValidateLifetime = true,
 
         ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(key)
+        IssuerSigningKey = new SymmetricSecurityKey(key),
+
+        RoleClaimType = "role"
+    };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = context =>
+        {
+            var claims = context.Principal?.Claims;
+            Console.WriteLine("✅ Token çözüldü:");
+            foreach (var c in claims!)
+            {
+                Console.WriteLine($"Type: {c.Type}, Value: {c.Value}");
+            }
+            return Task.CompletedTask;
+        },
+        OnAuthenticationFailed = context =>
+        {
+            Console.WriteLine($"❌ Token çözülemedi: {context.Exception.Message}");
+            return Task.CompletedTask;
+        }
     };
 });
 
