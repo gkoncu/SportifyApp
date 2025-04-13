@@ -1,14 +1,16 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Sportify.Domain.Entities;
+using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "admin")]
-public class AnnouncementController : ControllerBase
+public class AnnouncementController (AppDbContext _dbContext) : ControllerBase
 {
     private static readonly List<Announcement> _announcements = new();
 
@@ -16,28 +18,36 @@ public class AnnouncementController : ControllerBase
     private static int _nextId = 1;
 
     [HttpGet]
-    public IActionResult GetAll()
+    public async Task<IActionResult> GetAll()
     {
-        return Ok(_announcements.OrderByDescending(a => a.Date));
+        var announcements = await _dbContext.Announcements
+            .OrderByDescending(a => a.Date)
+            .ToListAsync();
+
+        return Ok(announcements);
     }
 
     [HttpPost]
-    public IActionResult Create([FromBody] Announcement announcement)
+    public async Task<IActionResult> Create([FromBody] Announcement announcement)
     {
-        announcement.Id = _nextId++;
         announcement.Date = DateTime.UtcNow;
-        _announcements.Add(announcement);
+
+        _dbContext.Announcements.Add(announcement);
+        await _dbContext.SaveChangesAsync();
+
         return Ok(announcement);
     }
 
     [HttpDelete("{id}")]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
-        var existing = _announcements.FirstOrDefault(a => a.Id == id);
+        var existing = await _dbContext.Announcements.FindAsync(id);
         if (existing == null)
             return NotFound();
 
-        _announcements.Remove(existing);
+        _dbContext.Announcements.Remove(existing);
+        await _dbContext.SaveChangesAsync();
+
         return NoContent();
     }
 }
