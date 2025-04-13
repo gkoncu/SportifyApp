@@ -19,6 +19,7 @@ namespace Sportify.Infrastructure.Persistence
         public DbSet<Match> Matches => Set<Match>();
         public DbSet<Event> Events => Set<Event>();
         public DbSet<NutritionPlan> NutritionPlans => Set<NutritionPlan>();
+        public DbSet<Announcement> Announcements => Set<Announcement>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
