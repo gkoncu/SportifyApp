@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 
 namespace Sportify.Domain.Entities
 {
+
     public class ClassEntity
     {
         public int Id { get; set; }
@@ -17,4 +18,5 @@ namespace Sportify.Domain.Entities
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
+
 }
