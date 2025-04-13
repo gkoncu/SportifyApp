@@ -44,10 +44,14 @@ namespace Sportify.WebMVC.Controllers
             var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
             var jwt = handler.ReadJwtToken(token);
 
-            var claims = jwt.Claims.ToList();
+            var claims = jwt.Claims.Select(claim =>
+            {
+                var type = claim.Type == "role" ? ClaimTypes.Role : claim.Type;
+                return new Claim(type, claim.Value);
+            }).ToList();
+
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             var principal = new ClaimsPrincipal(identity);
-
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
 
             return Redirect(model.ReturnUrl ?? "/");
