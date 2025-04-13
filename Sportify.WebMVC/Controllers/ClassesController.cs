@@ -32,6 +32,8 @@ public class ClassesController (IHttpClientFactory _httpClientFactory,IConfigura
         if (!ModelState.IsValid)
             return View(model);
 
+        model.CreatedAt = DateTime.UtcNow;
+
         var client = _httpClientFactory.CreateClient();
         var response = await client.PostAsJsonAsync($"{_config["ApiBaseUrl"]}/api/class", model);
 
