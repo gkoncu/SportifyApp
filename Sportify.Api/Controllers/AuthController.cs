@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Sportify.Api.DTOs.Auth;
 using Sportify.Api.Identity;
@@ -19,8 +20,9 @@ namespace Sportify.Api.Controllers
         {
             var user = new ApplicationUser
             {
-                UserName = request.UserName,
-                Email = request.Email
+                Email = request.Email,
+                UserName = request.Email,
+                PhoneNumber = request.PhoneNumber
             };
             var result = await _userManager.CreateAsync(user, request.Password);
 
@@ -35,19 +37,29 @@ namespace Sportify.Api.Controllers
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            var user = await _userManager.FindByNameAsync(request.UserName);
+            ApplicationUser? user;
+
+            if (request.EmailOrPhone.Contains('@'))
+            {
+                user = await _userManager.FindByEmailAsync(request.EmailOrPhone);
+            }
+            else
+            {
+                user = await _userManager.Users.FirstOrDefaultAsync(u => u.PhoneNumber == request.EmailOrPhone);
+            }
+
             if (user == null || !await _userManager.CheckPasswordAsync(user, request.Password))
-                return Unauthorized("Hatalı kullanıcı adı veya şifre.");
+                return Unauthorized("Geçersiz giriş bilgisi");
 
             var tokenHandler = new JwtSecurityTokenHandler();
             var key = Encoding.UTF8.GetBytes(_config["Jwt:Key"]!);
 
             var claims = new List<Claim>
-        {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, user.UserName!),
-            new Claim(ClaimTypes.Email, user.Email!)
-        };
+    {
+        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+        new Claim(ClaimTypes.Email, user.Email ?? ""),
+        new Claim(ClaimTypes.MobilePhone, user.PhoneNumber ?? "")
+    };
 
             var roles = await _userManager.GetRolesAsync(user);
             claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
@@ -56,7 +68,8 @@ namespace Sportify.Api.Controllers
             {
                 Subject = new ClaimsIdentity(claims),
                 Expires = DateTime.UtcNow.AddMinutes(int.Parse(_config["Jwt:ExpiresInMinutes"]!)),
-                SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature),
+                SigningCredentials = new SigningCredentials(
+                    new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature),
                 Issuer = _config["Jwt:Issuer"],
                 Audience = _config["Jwt:Audience"]
             };
