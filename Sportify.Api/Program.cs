@@ -77,7 +77,9 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope())
 {
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-    await IdentityDataSeeder.SeedRolesAsync(roleManager);
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+    await IdentityDataSeeder.SeedRolesAndAdminAsync(roleManager, userManager);
 }
 
 app.Run();
