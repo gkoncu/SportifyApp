@@ -1,0 +1,13 @@
+﻿@model Sportify.WebMVC.Models.DashboardViewModel
+
+<h2>Admin Panel Dashboard</h2>
+
+<div style="margin-top:20px">
+    <ul>
+        <li><strong>Kayıtlı Kullanıcı:</strong> @Model.TotalUsers</li>
+        <li><strong>Duyuru Sayısı:</strong> @Model.TotalAnnouncements</li>
+        <li><strong>Toplam Maç:</strong> @Model.TotalMatches</li>
+        <li><strong>Bekleyen Aidat:</strong> @Model.PendingPayments</li>
+    </ul>
+</div>
+
