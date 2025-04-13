@@ -13,8 +13,7 @@ namespace Sportify.Api.Data
 
             foreach (var role in roles)
             {
-                var exists = await roleManager.RoleExistsAsync(role);
-                if (!exists)
+                if (!await roleManager.RoleExistsAsync(role))
                     await roleManager.CreateAsync(new IdentityRole<Guid>(role));
             }
 
@@ -30,10 +29,9 @@ namespace Sportify.Api.Data
 
                 var result = await userManager.CreateAsync(user, "Admin123!");
                 if (result.Succeeded)
-                {
                     await userManager.AddToRoleAsync(user, "admin");
-                }
             }
         }
     }
+
 }
