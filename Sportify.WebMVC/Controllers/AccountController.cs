@@ -1,63 +1,75 @@
-﻿using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.WebMVC.Models;
 using System.Security.Claims;
 using System.Text.Json;
 
-namespace Sportify.WebMVC.Controllers
+namespace Sportify.WebMVC.Controllers;
+
+public class AccountController : Controller
 {
-    public class AccountController (IHttpClientFactory _httpClientFactory, IConfiguration _config) : Controller
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IConfiguration _config;
+
+    public AccountController(IHttpClientFactory httpClientFactory, IConfiguration config)
     {
+        _httpClientFactory = httpClientFactory;
+        _config = config;
+    }
 
-        [HttpGet]
-        public IActionResult Login(string? returnUrl = null)
+    [HttpGet]
+    public IActionResult Login(string? returnUrl = null)
+    {
+        return View(new LoginViewModel { ReturnUrl = returnUrl });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Login(LoginViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var client = _httpClientFactory.CreateClient();
+
+        var loginPayload = new
         {
-            return View(new LoginViewModel { ReturnUrl = returnUrl });
+            emailOrPhone = model.EmailOrPhone,
+            password = model.Password
+        };
+
+        var response = await client.PostAsJsonAsync($"{_config["ApiBaseUrl"]}/api/auth/login", loginPayload);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            ModelState.AddModelError("", "Geçersiz giriş bilgisi");
+            return View(model);
         }
 
-        [HttpPost]
-        public async Task<IActionResult> Login(LoginViewModel model)
+        var responseBody = await response.Content.ReadAsStringAsync();
+        var authData = JsonDocument.Parse(responseBody).RootElement;
+        var token = authData.GetProperty("token").GetString()!;
+
+        var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+        var jwt = handler.ReadJwtToken(token);
+
+        var claims = jwt.Claims.Select(c =>
         {
-            if (!ModelState.IsValid)
-                return View(model);
+            var type = c.Type == "role" ? ClaimTypes.Role : c.Type;
+            return new Claim(type, c.Value);
+        }).ToList();
 
-            var client = _httpClientFactory.CreateClient();
-            var loginPayload = new
-            {
-                emailOrPhone = model.EmailOrPhone,
-                password = model.Password
-            };
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
 
-            var response = await client.PostAsJsonAsync($"{_config["ApiBaseUrl"]}/api/auth/login", loginPayload);
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
 
-            if (!response.IsSuccessStatusCode)
-            {
-                ModelState.AddModelError("", "Geçersiz giriş bilgisi");
-                return View(model);
-            }
+        return Redirect(model.ReturnUrl ?? "/Dashboard/Index");
+    }
 
-            var responseBody = await response.Content.ReadAsStringAsync();
-            var authData = JsonDocument.Parse(responseBody).RootElement;
-
-            var token = authData.GetProperty("token").GetString()!;
-            var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
-            var jwt = handler.ReadJwtToken(token);
-
-            var claims = jwt.Claims.ToList();
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            var principal = new ClaimsPrincipal(identity);
-
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
-
-            return Redirect(model.ReturnUrl ?? "/");
-        }
-
-        public async Task<IActionResult> Logout()
-        {
-            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return RedirectToAction("Login");
-        }
-
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return RedirectToAction("Login");
     }
 }
