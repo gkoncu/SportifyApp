@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using Sportify.WebMVC.Models;
 
 namespace Sportify.WebMVC.Validators
 {
