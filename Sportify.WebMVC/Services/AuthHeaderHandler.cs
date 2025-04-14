@@ -4,14 +4,8 @@ using System.Threading.Tasks;
 
 namespace Sportify.WebMVC.Services
 {
-    public class AuthHeaderHandler : DelegatingHandler
+    public class AuthHeaderHandler (IHttpContextAccessor _httpContextAccessor) : DelegatingHandler
     {
-        private readonly IHttpContextAccessor _httpContextAccessor;
-
-        public AuthHeaderHandler(IHttpContextAccessor httpContextAccessor)
-        {
-            _httpContextAccessor = httpContextAccessor;
-        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
