@@ -4,12 +4,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "admin")]
+[Authorize(Roles = RoleNames.Admin)]
 public class AnnouncementController (AppDbContext _dbContext) : ControllerBase
 {
 

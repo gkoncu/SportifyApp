@@ -1,10 +1,11 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Shared.Constants;
 using Sportify.WebMVC.Models;
 
 namespace Sportify.WebMVC.Controllers
 {
-    [Authorize(Roles = "admin")]
+    [Authorize(Roles = RoleNames.Admin)]
     //[Controller]
     //[Route("[controller]/[action]")]
     public class DashboardController : Controller
