@@ -11,7 +11,7 @@ namespace Sportify.Api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
-    public class UserController(AppDbContext dbContext) : ControllerBase
+    public class UserController(AppDbContext _dbContext) : ControllerBase
     {
         [HttpGet("profile")]
         public IActionResult GetProfile()
@@ -38,7 +38,7 @@ namespace Sportify.Api.Controllers
         [HttpGet("students")]
         public async Task<IActionResult> GetAllStudents()
         {
-            var students = await dbContext.Users
+            var students = await _dbContext.Users
                 .Where(u => u.Role == RoleNames.Student)
                 .Select(u => new
                 {
