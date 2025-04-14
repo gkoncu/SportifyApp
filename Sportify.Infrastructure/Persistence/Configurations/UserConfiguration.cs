@@ -35,6 +35,13 @@ namespace Sportify.Infrastructure.Persistence.Configurations
                    .WithOne(p => p.User!)
                    .HasForeignKey(p => p.UserId)
                    .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasOne(u => u.Class)
+                    .WithMany(c => c.Students)
+                    .HasForeignKey(u => u.ClassId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+
         }
     }
 }
