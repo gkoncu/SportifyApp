@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.WebMVC.Models;
+using Sportify.WebMVC.Services;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -11,17 +12,8 @@ namespace Sportify.WebMVC.Controllers;
 [AllowAnonymous]
 [Controller]
 [Route("[controller]/[action]")]
-public class AccountController : Controller
+public class AccountController(IHttpClientFactory httpClientFactory, IConfiguration config) : Controller
 {
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IConfiguration _config;
-
-    public AccountController(IHttpClientFactory httpClientFactory, IConfiguration config)
-    {
-        _httpClientFactory = httpClientFactory;
-        _config = config;
-    }
-
     [HttpGet]
     public IActionResult Login(string? returnUrl = null)
     {
@@ -34,7 +26,7 @@ public class AccountController : Controller
         if (!ModelState.IsValid)
             return View(model);
 
-        var client = _httpClientFactory.CreateClient();
+        var client = httpClientFactory.CreateClient();
 
         var loginPayload = new
         {
@@ -42,7 +34,7 @@ public class AccountController : Controller
             password = model.Password
         };
 
-        var response = await client.PostAsJsonAsync($"{_config["ApiBaseUrl"]}/api/auth/login", loginPayload);
+        var response = await client.PostAsJsonAsync($"{config["ApiBaseUrl"]}/api/auth/login", loginPayload);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -66,9 +58,11 @@ public class AccountController : Controller
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         var principal = new ClaimsPrincipal(identity);
 
+        // Giriş işlemi
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
 
-        HttpContext.Session.SetString("jwtToken", token);
+        // Token'ı cookie'ye yaz
+        CookieService.StoreToken(HttpContext, token);
 
         return Redirect(model.ReturnUrl ?? "/Dashboard/Index");
     }
@@ -76,6 +70,7 @@ public class AccountController : Controller
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        Response.Cookies.Delete("access_token");
         return RedirectToAction("Login");
     }
 }
