@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.WebMVC.Models;
 using System.Security.Claims;
@@ -7,6 +8,9 @@ using System.Text.Json;
 
 namespace Sportify.WebMVC.Controllers;
 
+[AllowAnonymous]
+[Controller]
+[Route("[controller]/[action]")]
 public class AccountController : Controller
 {
     private readonly IHttpClientFactory _httpClientFactory;
