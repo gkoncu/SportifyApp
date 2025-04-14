@@ -10,7 +10,7 @@ namespace Sportify.Shared.Constants
     {
         public const string Admin = "admin";
         public const string Coach = "coach";
-        public const string Teacher = "teacher";
+        public const string Student = "student";
         public const string Finance = "finance";
     }
 }
