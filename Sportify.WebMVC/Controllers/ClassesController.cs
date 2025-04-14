@@ -12,7 +12,6 @@ public class ClassesController (IHttpClientFactory _httpClientFactory, IConfigur
 
     public async Task<IActionResult> Index()
     {
-        throw new Exception("Test exception");
 
         var client = _httpClientFactory.CreateClient("AuthorizedClient");
         var response = await client.GetAsync($"{_config["ApiBaseUrl"]}/api/class");
