@@ -1,12 +1,13 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers
 {
-    [Authorize(Roles = "admin")]
-    [Route("api/[controller]")]
     [ApiController]
+    [Route("api/[controller]")]
+    [Authorize(Roles = RoleNames.Admin)]
     public class AdminController : ControllerBase
     {
         [HttpGet("dashboard")]

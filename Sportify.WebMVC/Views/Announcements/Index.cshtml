@@ -1,0 +1,27 @@
+﻿@model List<Sportify.WebMVC.Models.AnnouncementViewModel>
+
+@{
+    ViewData["Title"] = "Duyurular";
+}
+
+<h2>Duyurular</h2>
+
+<a class="btn btn-primary mb-3" href="/Announcements/Create">Yeni Duyuru Ekle</a>
+
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Başlık</th>
+            <th>Tarih</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.Title</td>
+                <td>@item.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+            </tr>
+        }
+    </tbody>
+</table>
