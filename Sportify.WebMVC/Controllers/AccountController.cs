@@ -64,6 +64,8 @@ public class AccountController : Controller
 
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
 
+        HttpContext.Session.SetString("jwtToken", token);
+
         return Redirect(model.ReturnUrl ?? "/Dashboard/Index");
     }
 

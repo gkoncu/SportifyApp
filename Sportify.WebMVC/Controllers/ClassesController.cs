@@ -12,6 +12,14 @@ public class ClassesController (IHttpClientFactory _httpClientFactory,IConfigura
     public async Task<IActionResult> Index()
     {
         var client = _httpClientFactory.CreateClient();
+
+        var token = HttpContext.Session.GetString("jwtToken");
+        if (!string.IsNullOrEmpty(token))
+        {
+            client.DefaultRequestHeaders.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        }
+
         var response = await client.GetAsync($"{_config["ApiBaseUrl"]}/api/class");
 
         if (!response.IsSuccessStatusCode)
@@ -35,6 +43,11 @@ public class ClassesController (IHttpClientFactory _httpClientFactory,IConfigura
         model.CreatedAt = DateTime.UtcNow;
 
         var client = _httpClientFactory.CreateClient();
+
+        var token = HttpContext.Session.GetString("jwtToken");
+        if (!string.IsNullOrEmpty(token))
+            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
         var response = await client.PostAsJsonAsync($"{_config["ApiBaseUrl"]}/api/class", model);
 
         if (!response.IsSuccessStatusCode)
