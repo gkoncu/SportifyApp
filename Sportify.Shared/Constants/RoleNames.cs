@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace Sportify.Shared.Constants
 {
-    public class RoleNames
+    public static class RoleNames
     {
         public const string Admin = "admin";
         public const string Coach = "coach";
