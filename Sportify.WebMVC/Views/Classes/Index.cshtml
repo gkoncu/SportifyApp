@@ -1,0 +1,23 @@
+﻿@model List<Sportify.WebMVC.Models.ClassViewModel>
+
+<h2>Sınıflar</h2>
+
+<a href="/Classes/Create">Yeni Sınıf Ekle</a>
+
+<table>
+    <thead>
+        <tr>
+            <th>Adı</th>
+            <th>Oluşturulma</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.Name</td>
+                <td>@item.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+            </tr>
+        }
+    </tbody>
+</table>
