@@ -9,6 +9,7 @@ using Sportify.Shared.Constants;
 namespace Sportify.Api.Controllers;
 
 [ApiController]
+[Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Admin)]
 public class AnnouncementController (AppDbContext _dbContext) : ControllerBase
 {

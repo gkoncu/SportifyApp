@@ -5,8 +5,9 @@ using System.Security.Claims;
 
 namespace Sportify.Api.Controllers
 {
-    [Authorize]
     [ApiController]
+    [Route("api/[controller]")]
+    [Authorize]
     public class UserController : ControllerBase
     {
         [HttpGet("profile")]

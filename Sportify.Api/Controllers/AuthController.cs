@@ -11,6 +11,7 @@ using System.Text;
 namespace Sportify.Api.Controllers
 {
     [ApiController]
+    [Route("api/[controller]")]
     public class AuthController(UserManager<ApplicationUser> _userManager, IConfiguration _config) : ControllerBase
     {
 
