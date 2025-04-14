@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Sportify.Infrastructure.Persistence;
+using Sportify.Shared.Constants;
 using System.Security.Claims;
 
 namespace Sportify.Api.Controllers
@@ -8,7 +11,7 @@ namespace Sportify.Api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
-    public class UserController : ControllerBase
+    public class UserController(AppDbContext dbContext) : ControllerBase
     {
         [HttpGet("profile")]
         public IActionResult GetProfile()
@@ -30,6 +33,21 @@ namespace Sportify.Api.Controllers
         public IActionResult UserTest()
         {
             return Ok("Giriş yapmış tüm kullanıcılar bu endpoint'e erişebilir.");
+        }
+
+        [HttpGet("students")]
+        public async Task<IActionResult> GetAllStudents()
+        {
+            var students = await dbContext.Users
+                .Where(u => u.Role == RoleNames.Student)
+                .Select(u => new
+                {
+                    u.Id,
+                    FullName = u.StudentName ?? "(Ad belirtilmemiş)"
+                })
+                .ToListAsync();
+
+            return Ok(students);
         }
 
     }
