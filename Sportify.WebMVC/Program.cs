@@ -1,25 +1,19 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Sportify.WebMVC.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
-
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSession();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.LoginPath = "/Account/Login";
-        options.AccessDeniedPath = "/Account/Login";
-        options.ExpireTimeSpan = TimeSpan.FromHours(1);
-        options.SlidingExpiration = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-        options.Cookie.SameSite = SameSiteMode.None;
-        options.Cookie.HttpOnly = true;
-        options.Cookie.Name = "SportifyAdminAuth";
-    });
+    .AddCookie();
 
-builder.Services.AddHttpClient();
+builder.Services.AddTransient<AuthHeaderHandler>();
+
+builder.Services.AddHttpClient("AuthorizedClient")
+    .AddHttpMessageHandler<AuthHeaderHandler>();
 
 var app = builder.Build();
 
@@ -35,7 +29,6 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseSession();
-
 app.UseAuthentication();
 app.UseAuthorization();
 
