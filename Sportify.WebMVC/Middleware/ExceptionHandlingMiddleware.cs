@@ -1,0 +1,19 @@
+﻿namespace Sportify.WebMVC.Middleware
+{
+    public class ExceptionHandlingMiddleware(RequestDelegate next)
+    {
+        public async Task Invoke(HttpContext context)
+        {
+            try
+            {
+                await next(context);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"🔥 HATA: {ex.Message}");
+                context.Response.StatusCode = 500;
+                await context.Response.WriteAsync("Bir hata oluştu. Lütfen tekrar deneyin.");
+            }
+        }
+    }
+}
