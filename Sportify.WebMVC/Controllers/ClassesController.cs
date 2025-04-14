@@ -7,8 +7,6 @@ using System.Text.Json;
 namespace Sportify.WebMVC.Controllers;
 
 [Authorize(Roles = RoleNames.Admin)]
-[Controller]
-[Route("[controller]/[action]")]
 public class ClassesController (IHttpClientFactory _httpClientFactory, IConfiguration _config) : Controller
 {
 

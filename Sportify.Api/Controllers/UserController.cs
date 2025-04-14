@@ -6,7 +6,6 @@ using System.Security.Claims;
 namespace Sportify.Api.Controllers
 {
     [Authorize]
-    [Route("api/[controller]")]
     [ApiController]
     public class UserController : ControllerBase
     {

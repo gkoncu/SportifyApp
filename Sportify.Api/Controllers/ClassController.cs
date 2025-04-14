@@ -9,7 +9,6 @@ namespace Sportify.Api.Controllers;
 
 [Authorize(Roles = RoleNames.Admin)]
 [ApiController]
-[Route("api/[controller]")]
 public class ClassController (AppDbContext _dbContext) : ControllerBase
 {
 

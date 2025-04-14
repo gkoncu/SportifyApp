@@ -6,8 +6,6 @@ using Sportify.WebMVC.Models;
 namespace Sportify.WebMVC.Controllers
 {
     [Authorize(Roles = RoleNames.Admin)]
-    //[Controller]
-    //[Route("[controller]/[action]")]
     public class DashboardController : Controller
     {
 

@@ -10,8 +10,6 @@ using System.Text.Json;
 namespace Sportify.WebMVC.Controllers;
 
 [AllowAnonymous]
-[Controller]
-[Route("[controller]/[action]")]
 public class AccountController(IHttpClientFactory httpClientFactory, IConfiguration config) : Controller
 {
     [HttpGet]

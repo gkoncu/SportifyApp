@@ -6,7 +6,6 @@ using Sportify.Shared.Constants;
 namespace Sportify.Api.Controllers
 {
     [Authorize(Roles = RoleNames.Admin)]
-    [Route("api/[controller]")]
     [ApiController]
     public class AdminController : ControllerBase
     {
