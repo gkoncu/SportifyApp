@@ -10,6 +10,6 @@ public class ClassViewModel
 
     public Guid? TeacherId { get; set; }
 
-    public DateTime CreatedAt { get; set; }
+    public DateTime? CreatedAt { get; set; }
 }
 
