@@ -1,80 +1,45 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Sportify.Domain.Entities;
-using Sportify.Infrastructure.Persistence;
+using Sportify.Application.Services.Common;
 using Sportify.Shared.Constants;
-using System.Linq;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Admin)]
-public class ClassController(AppDbContext _dbContext) : ControllerBase
+public class ClassController(ICrudService<ClassEntity> service) : ControllerBase
 {
-
     [HttpGet]
-    public async Task<IActionResult> GetAll()
-    {
-        var classes = await _dbContext.Classes
-            .OrderByDescending(c => c.CreatedAt)
-            .ToListAsync();
+    public async Task<IActionResult> GetAll() => Ok(await service.GetAllAsync());
 
-        return Ok(classes);
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var result = await service.GetByIdAsync(id);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] ClassEntity model)
+    public async Task<IActionResult> Create([FromBody] ClassEntity entity)
     {
-        model.CreatedAt = DateTime.UtcNow;
+        entity.CreatedAt = DateTime.UtcNow;
+        var result = await service.CreateAsync(entity);
+        return Ok(result);
+    }
 
-        _dbContext.Classes.Add(model);
-        await _dbContext.SaveChangesAsync();
-
-        return Ok(model);
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, [FromBody] ClassEntity entity)
+    {
+        var result = await service.UpdateAsync(id, entity);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var item = await _dbContext.Classes.FindAsync(id);
-        if (item == null) return NotFound();
-
-        _dbContext.Classes.Remove(item);
-        await _dbContext.SaveChangesAsync();
-
-        return NoContent();
+        var result = await service.DeleteAsync(id);
+        return result ? Ok() : NotFound();
     }
-
-    [HttpPost("{id}/assign")]
-    public async Task<IActionResult> AssignStudents(int id, [FromBody] List<int> studentIds)
-    {
-        var classEntity = await _dbContext.Classes.FindAsync(id);
-        if (classEntity == null)
-            return NotFound();
-
-        var studentsToUpdate = await _dbContext.Users
-            .Where(u => studentIds.Contains(u.Id) && u.Role == RoleNames.Student)
-            .ToListAsync();
-
-        foreach (var student in studentsToUpdate)
-        {
-            student.ClassId = id;
-        }
-
-        var currentlyInClass = await _dbContext.Users
-            .Where(u => u.ClassId == id && u.Role == RoleNames.Student && !studentIds.Contains(u.Id))
-            .ToListAsync();
-
-        foreach (var user in currentlyInClass)
-        {
-            user.ClassId = null;
-        }
-
-        await _dbContext.SaveChangesAsync();
-
-        return Ok();
-    }
-
 }
