@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Sportify.Api.Data;
 using Sportify.Api.Identity;
+using Sportify.Application.Services.Common;
 using Sportify.Infrastructure.Persistence;
 using System.Security.Claims;
 using System.Text;
@@ -91,6 +92,8 @@ builder.Services.AddAuthentication(options =>
         RoleClaimType = ClaimTypes.Role
     };
 });
+
+builder.Services.AddScoped(typeof(ICrudService<>), typeof(CrudService<>));
 
 var app = builder.Build();
 
