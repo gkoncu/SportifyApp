@@ -50,4 +50,48 @@ public class ClassesController (IHttpClientFactory _httpClientFactory, IConfigur
 
         return RedirectToAction("Index");
     }
+
+    [HttpGet]
+    public async Task<IActionResult> AssignStudents(int id)
+    {
+        var client = _httpClientFactory.CreateClient("AuthorizedClient");
+
+        var classResponse = await client.GetAsync($"{_config["ApiBaseUrl"]}/api/class/{id}");
+        if (!classResponse.IsSuccessStatusCode) return NotFound();
+
+        var classJson = await classResponse.Content.ReadAsStringAsync();
+        var classData = JsonSerializer.Deserialize<ClassViewModel>(classJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        var studentsResponse = await client.GetAsync($"{_config["ApiBaseUrl"]}/api/user/students");
+        if (!studentsResponse.IsSuccessStatusCode) return NotFound();
+
+        var studentsJson = await studentsResponse.Content.ReadAsStringAsync();
+        var students = JsonSerializer.Deserialize<List<UserSelectionItem>>(studentsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        var model = new AssignStudentsViewModel
+        {
+            ClassId = id,
+            ClassName = classData!.Name,
+            AvailableStudents = students!
+        };
+
+        return View(model);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> AssignStudents(AssignStudentsViewModel model)
+    {
+        var client = _httpClientFactory.CreateClient("AuthorizedClient");
+
+        var response = await client.PostAsJsonAsync($"{_config["ApiBaseUrl"]}/api/class/{model.ClassId}/assign", model.SelectedStudentIds);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            ModelState.AddModelError("", "Öğrenci ataması başarısız oldu.");
+            return View(model);
+        }
+
+        return RedirectToAction("Index");
+
+    }
 }

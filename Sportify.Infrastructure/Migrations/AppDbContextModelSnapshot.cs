@@ -270,6 +270,9 @@ namespace Sportify.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("ClassId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -328,6 +331,8 @@ namespace Sportify.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClassId");
+
                     b.HasIndex("Email")
                         .IsUnique();
 
@@ -357,6 +362,21 @@ namespace Sportify.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.User", b =>
+                {
+                    b.HasOne("Sportify.Domain.Entities.ClassEntity", "Class")
+                        .WithMany("Students")
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Class");
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.ClassEntity", b =>
+                {
+                    b.Navigation("Students");
                 });
 
             modelBuilder.Entity("Sportify.Domain.Entities.User", b =>

@@ -23,6 +23,7 @@ namespace Sportify.Domain.Entities
         public int StudentAge { get; set; }
         public string Team { get; set; } = null!;
         public string? StudentPhotoPath { get; set; }
+        public int? ClassId { get; set; } //fk
 
         // Veli bilgileri
         public string FatherName { get; set; } = null!;
@@ -41,5 +42,6 @@ namespace Sportify.Domain.Entities
         // İlişkili veriler
         public List<Document> Documents { get; set; } = new();
         public List<Progress> ProgressList { get; set; } = new();
+        public ClassEntity? Class { get; set; }
     }
 }

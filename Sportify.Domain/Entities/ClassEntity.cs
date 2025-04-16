@@ -17,6 +17,8 @@ namespace Sportify.Domain.Entities
         public Guid? TeacherId { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public List<User> Students { get; set; } = new();
     }
 
 }
