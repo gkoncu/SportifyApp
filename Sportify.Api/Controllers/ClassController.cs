@@ -14,13 +14,54 @@ namespace Sportify.Api.Controllers;
 public class ClassController(ICrudService<ClassEntity> service, AppDbContext _dbContext) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetAll() => Ok(await service.GetAllAsync());
+    public async Task<IActionResult> GetAll()
+    {
+        var classes = await _dbContext.Classes
+            .Include(c => c.Students)
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new
+            {
+                c.Id,
+                c.Name,
+                c.CreatedAt,
+                StudentCount = c.Students.Count,
+                Students = c.Students.Select(s => new
+                {
+                    s.Id,
+                    s.StudentName,
+                    s.Username
+                })
+            })
+            .ToListAsync();
+
+        return Ok(classes);
+    }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var result = await service.GetByIdAsync(id);
-        return result is null ? NotFound() : Ok(result);
+        var classDetail = await _dbContext.Classes
+            .Include(c => c.Students)
+            .Where(c => c.Id == id)
+            .Select(c => new
+            {
+                c.Id,
+                c.Name,
+                c.CreatedAt,
+                StudentCount = c.Students.Count,
+                Students = c.Students.Select(s => new
+                {
+                    s.Id,
+                    s.StudentName,
+                    s.Username
+                })
+            })
+            .FirstOrDefaultAsync();
+
+        if (classDetail is null)
+            return NotFound();
+
+        return Ok(classDetail);
     }
 
     [HttpPost]
@@ -61,7 +102,7 @@ public class ClassController(ICrudService<ClassEntity> service, AppDbContext _db
         return Ok(students);
     }
 
-    [HttpPost("{id}/students")]
+    [HttpPost("{id}/assign-students")]
     public async Task<IActionResult> AssignStudentsToClass(int id, [FromBody] List<int> studentIds)
     {
         var students = await _dbContext.Users
