@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
 using System.Security.Claims;
@@ -48,6 +49,18 @@ namespace Sportify.Api.Controllers
                 .ToListAsync();
 
             return Ok(students);
+        }
+
+        [HttpPost("create-student")]
+        [Authorize(Roles = RoleNames.Admin)]
+        public async Task<IActionResult> CreateStudent([FromBody] User student)
+        {
+            student.Role = RoleNames.Student;
+
+            _dbContext.Users.Add(student);
+            await _dbContext.SaveChangesAsync();
+
+            return Ok(student);
         }
 
     }
