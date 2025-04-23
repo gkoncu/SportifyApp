@@ -63,5 +63,27 @@ namespace Sportify.Api.Controllers
             return Ok(student);
         }
 
+        [HttpPut("{id}/assign-class/{classId}")]
+        [Authorize(Roles = RoleNames.Admin)]
+        public async Task<IActionResult> AssignClassToStudent(int id, int classId)
+        {
+            var student = await _dbContext.Users
+                .FirstOrDefaultAsync(u => u.Id == id && u.Role == RoleNames.Student);
+
+            if (student is null)
+                return NotFound("Öğrenci bulunamadı.");
+
+            student.ClassId = classId;
+            await _dbContext.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "Öğrencinin sınıfı başarıyla güncellendi.",
+                student.Id,
+                student.StudentName,
+                NewClassId = student.ClassId
+            });
+        }
+
     }
 }
