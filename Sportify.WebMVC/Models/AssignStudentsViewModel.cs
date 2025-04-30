@@ -7,6 +7,8 @@
 
         public List<UserSelectionItem> AllStudents { get; set; } = new();
         public List<int> AssignedStudentIds { get; set; } = new();
+
+        public List<int> SelectedStudentIds { get; set; } = new();
     }
 
     public class UserSelectionItem
