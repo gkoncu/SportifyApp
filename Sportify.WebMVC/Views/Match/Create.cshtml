@@ -1,0 +1,50 @@
+﻿@model Sportify.WebMVC.Models.MatchViewModel
+
+<h2>Yeni Maç Ekle</h2>
+
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="form-group">
+        <label asp-for="MatchDate"></label>
+        <input asp-for="MatchDate" class="form-control" />
+        <span asp-validation-for="MatchDate" class="text-danger"></span>
+    </div>
+    <div class="form-group">
+        <label asp-for="Opponent"></label>
+        <input asp-for="Opponent" class="form-control" />
+        <span asp-validation-for="Opponent" class="text-danger"></span>
+    </div>
+    <div class="form-group">
+        <label asp-for="Score"></label>
+        <input asp-for="Score" class="form-control" />
+        <span asp-validation-for="Score" class="text-danger"></span>
+    </div>
+    <div class="form-group">
+        <label asp-for="Address"></label>
+        <input asp-for="Address" class="form-control" />
+        <span asp-validation-for="Address" class="text-danger"></span>
+    </div>
+    <div class="form-group">
+        <label asp-for="Team"></label>
+        <input asp-for="Team" class="form-control" />
+        <span asp-validation-for="Team" class="text-danger"></span>
+    </div>
+    <div class="form-group">
+        <label asp-for="LogoOurTeam"></label>
+        <input asp-for="LogoOurTeam" class="form-control" />
+        <span asp-validation-for="LogoOurTeam" class="text-danger"></span>
+    </div>
+    <div class="form-group">
+        <label asp-for="LogoOpponent"></label>
+        <input asp-for="LogoOpponent" class="form-control" />
+        <span asp-validation-for="LogoOpponent" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Kaydet</button>
+    <a asp-action="Index" class="btn btn-secondary">İptal</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

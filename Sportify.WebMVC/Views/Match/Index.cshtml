@@ -1,0 +1,36 @@
+﻿@model IEnumerable<Sportify.WebMVC.Models.MatchViewModel>
+
+<h2>Maç Listesi</h2>
+<p>
+    <a asp-action="Create" class="btn btn-success">Yeni Maç Ekle</a>
+</p>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Tarih</th>
+            <th>Rakip</th>
+            <th>Skor</th>
+            <th>Adres</th>
+            <th>Takım</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var m in Model)
+        {
+            <tr>
+                <td>@m.MatchDate.ToString("dd.MM.yyyy")</td>
+                <td>@m.Opponent</td>
+                <td>@m.Score</td>
+                <td>@m.Address</td>
+                <td>@m.Team</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@m.Id" class="btn btn-sm btn-primary">Düzenle</a>
+                    <a asp-action="Delete" asp-route-id="@m.Id" class="btn btn-sm btn-danger"
+                       onclick="return confirm('Silmek istediğinize emin misiniz?');">Sil</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
