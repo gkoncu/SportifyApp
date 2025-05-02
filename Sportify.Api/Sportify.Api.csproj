@@ -22,4 +22,9 @@
     <ProjectReference Include="..\Sportify.Infrastructure\Sportify.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="wwwroot\uploads\documents\" />
+    <Folder Include="wwwroot\uploads\nutritionplans\" />
+  </ItemGroup>
+
 </Project>
