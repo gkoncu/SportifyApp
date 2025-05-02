@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Shared.Constants;
+using Sportify.WebMVC.Models;
 
 namespace Sportify.WebMVC.Controllers
 {
