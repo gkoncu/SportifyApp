@@ -1,0 +1,13 @@
+﻿@model Sportify.WebMVC.Models.ChangeClassViewModel
+
+<h2>@Model.StudentName - Sınıf Değiştir</h2>
+
+<form method="post" asp-action="ChangeClass">
+    <input type="hidden" asp-for="StudentId" />
+
+    <label>Sınıf Seç:</label>
+    <select asp-for="SelectedClassId" asp-items="Model.ClassList" class="form-control"></select>
+
+    <br />
+    <button type="submit" class="btn btn-primary">Kaydet</button>
+</form>
