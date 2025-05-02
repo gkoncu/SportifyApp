@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Sportify.Application.Services.Common;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
@@ -11,41 +12,38 @@ namespace Sportify.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Admin)]
-public class AnnouncementController (AppDbContext _dbContext) : ControllerBase
+public class AnnouncementController(ICrudService<Announcement> service) : ControllerBase
 {
-
     [HttpGet]
-    public async Task<IActionResult> GetAll()
-    {
-        var announcements = await _dbContext.Announcements
-            .OrderByDescending(a => a.Date)
-            .ToListAsync();
+    public async Task<IActionResult> GetAll() => Ok(await service.GetAllAsync());
 
-        return Ok(announcements);
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var result = await service.GetByIdAsync(id);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] Announcement announcement)
+    public async Task<IActionResult> Create([FromBody] Announcement entity)
     {
-        announcement.Date = DateTime.UtcNow;
+        entity.Date = DateTime.UtcNow;
+        var result = await service.CreateAsync(entity);
+        return Ok(result);
+    }
 
-        _dbContext.Announcements.Add(announcement);
-        await _dbContext.SaveChangesAsync();
-
-        return Ok(announcement);
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, [FromBody] Announcement entity)
+    {
+        var result = await service.UpdateAsync(id, entity);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var existing = await _dbContext.Announcements.FindAsync(id);
-        if (existing == null)
-            return NotFound();
-
-        _dbContext.Announcements.Remove(existing);
-        await _dbContext.SaveChangesAsync();
-
-        return NoContent();
+        var result = await service.DeleteAsync(id);
+        return result ? Ok() : NotFound();
     }
 }
 

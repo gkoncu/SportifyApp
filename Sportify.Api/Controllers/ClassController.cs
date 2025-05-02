@@ -1,80 +1,126 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Sportify.Domain.Entities;
-using Sportify.Infrastructure.Persistence;
+using Sportify.Application.Services.Common;
 using Sportify.Shared.Constants;
-using System.Linq;
+using Microsoft.EntityFrameworkCore;
+using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Admin)]
-public class ClassController(AppDbContext _dbContext) : ControllerBase
+public class ClassController(ICrudService<ClassEntity> service, AppDbContext _dbContext) : ControllerBase
 {
-
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
         var classes = await _dbContext.Classes
+            .Include(c => c.Students)
             .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new
+            {
+                c.Id,
+                c.Name,
+                c.CreatedAt,
+                StudentCount = c.Students.Count,
+                Students = c.Students.Select(s => new
+                {
+                    s.Id,
+                    s.StudentName,
+                    s.Username
+                })
+            })
             .ToListAsync();
 
         return Ok(classes);
     }
 
-    [HttpPost]
-    public async Task<IActionResult> Create([FromBody] ClassEntity model)
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(int id)
     {
-        model.CreatedAt = DateTime.UtcNow;
+        var classDetail = await _dbContext.Classes
+            .Include(c => c.Students)
+            .Where(c => c.Id == id)
+            .Select(c => new
+            {
+                c.Id,
+                c.Name,
+                c.CreatedAt,
+                StudentCount = c.Students.Count,
+                Students = c.Students.Select(s => new
+                {
+                    s.Id,
+                    s.StudentName,
+                    s.Username
+                })
+            })
+            .FirstOrDefaultAsync();
 
-        _dbContext.Classes.Add(model);
-        await _dbContext.SaveChangesAsync();
+        if (classDetail is null)
+            return NotFound();
 
-        return Ok(model);
+        return Ok(classDetail);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] ClassEntity entity)
+    {
+        entity.CreatedAt = DateTime.UtcNow;
+        var result = await service.CreateAsync(entity);
+        return Ok(result);
+    }
+
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, [FromBody] ClassEntity entity)
+    {
+        var result = await service.UpdateAsync(id, entity);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var item = await _dbContext.Classes.FindAsync(id);
-        if (item == null) return NotFound();
-
-        _dbContext.Classes.Remove(item);
-        await _dbContext.SaveChangesAsync();
-
-        return NoContent();
+        var result = await service.DeleteAsync(id);
+        return result ? Ok() : NotFound();
     }
 
-    [HttpPost("{id}/assign")]
-    public async Task<IActionResult> AssignStudents(int id, [FromBody] List<int> studentIds)
+    [HttpGet("{id}/students")]
+    public async Task<IActionResult> GetAssignedStudents(int id)
     {
-        var classEntity = await _dbContext.Classes.FindAsync(id);
-        if (classEntity == null)
-            return NotFound();
+        var students = await _dbContext.Users
+            .Where(u => u.ClassId == id && u.Role == RoleNames.Student)
+            .Select(u => new
+            {
+                u.Id,
+                u.Username,
+                FullName = u.StudentName ?? "(İsim yok)"
+            })
+            .ToListAsync();
 
-        var studentsToUpdate = await _dbContext.Users
+        return Ok(students);
+    }
+
+    [HttpPost("{id}/assign-students")]
+    public async Task<IActionResult> AssignStudentsToClass(int id, [FromBody] List<int> studentIds)
+    {
+        var students = await _dbContext.Users
             .Where(u => studentIds.Contains(u.Id) && u.Role == RoleNames.Student)
             .ToListAsync();
 
-        foreach (var student in studentsToUpdate)
+        foreach (var student in students)
         {
             student.ClassId = id;
         }
 
-        var currentlyInClass = await _dbContext.Users
-            .Where(u => u.ClassId == id && u.Role == RoleNames.Student && !studentIds.Contains(u.Id))
-            .ToListAsync();
-
-        foreach (var user in currentlyInClass)
-        {
-            user.ClassId = null;
-        }
-
         await _dbContext.SaveChangesAsync();
 
-        return Ok();
+        return Ok(new
+        {
+            message = "Öğrenciler başarıyla sınıfa atandı.",
+            count = students.Count
+        });
     }
 
 }

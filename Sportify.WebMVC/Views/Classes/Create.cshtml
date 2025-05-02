@@ -3,7 +3,7 @@
 <h2>Yeni Sınıf Oluştur</h2>
 
 <form asp-action="Create" method="post">
-    <partial name="ValidationScriptsPartial" />
+    <partial name="_ValidationScriptsPartial" />
     <label asp-for="Name"></label>
     <input asp-for="Name" />
     <span asp-validation-for="Name" class="text-danger"></span>
