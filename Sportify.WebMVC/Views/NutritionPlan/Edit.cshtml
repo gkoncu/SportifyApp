@@ -1,0 +1,31 @@
+﻿@model Sportify.WebMVC.Models.NutritionPlanUploadViewModel
+
+<form asp-action="Edit" method="post" enctype="multipart/form-data">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <label asp-for="Team"></label>
+    <input asp-for="Team" class="form-control" />
+
+    <label>Mevcut Dosya:</label>
+    @if (Model.ExistingFilePath != null)
+    {
+        <p>
+            <a href="@Url.Content("~/" + Model.ExistingFilePath)" target="_blank">
+                @Model.ExistingFileName
+            </a>
+        </p>
+    }
+
+    <label asp-for="PdfFile"></label>
+    <input asp-for="PdfFile" type="file" accept="application/pdf" class="form-control" />
+
+    <label asp-for="StartDate"></label>
+    <input asp-for="StartDate" class="form-control" />
+
+    <label asp-for="EndDate"></label>
+    <input asp-for="EndDate" class="form-control" />
+
+    <button type="submit" class="btn btn-primary">Güncelle</button>
+    <a asp-action="Index" class="btn btn-secondary">İptal</a>
+</form>

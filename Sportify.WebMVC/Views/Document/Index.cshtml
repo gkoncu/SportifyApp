@@ -1,0 +1,40 @@
+﻿@model IEnumerable<Sportify.WebMVC.Models.DocumentViewModel>
+
+<h2>Belgeler</h2>
+<p>
+    <a asp-action="Create" class="btn btn-success">Yükle</a>
+</p>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Kullanıcı ID</th>
+            <th>Dosya Adı</th>
+            <th>Tür</th>
+            <th>Yükleme Tarihi</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var d in Model)
+        {
+            <tr>
+                <td>@d.UserId</td>
+                <td>
+                    <a href="@Url.Content("~/" + d.FilePath)" target="_blank">
+                        @d.FileName
+                    </a>
+                </td>
+                <td>@d.FileType</td>
+                <td>@d.UploadDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@d.Id" class="btn btn-sm btn-primary">Düzenle</a>
+                    <a asp-action="Delete" asp-route-id="@d.Id" class="btn btn-sm btn-danger"
+                       onclick="return confirm('Silmek istediğinize emin misiniz?');">
+                        Sil
+                    </a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
