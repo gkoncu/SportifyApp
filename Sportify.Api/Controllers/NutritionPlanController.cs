@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
@@ -29,9 +30,9 @@ public class NutritionPlanController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
-        var list = _db.NutritionPlans
+        var list = await _db.NutritionPlans
             .OrderByDescending(x => x.UploadedAt)
-            .ToList();
+            .ToListAsync();
         return Ok(list);
     }
 

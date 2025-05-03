@@ -1,63 +1,134 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System;
+using System.IO;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Shared.Constants;
 using Sportify.WebMVC.Models;
-using System.Net.Http.Json;
 
-namespace Sportify.WebMVC.Controllers;
-
-[Authorize(Roles = RoleNames.Admin)]
-public class NutritionPlanController : Controller
+namespace Sportify.WebMVC.Controllers
 {
-    private readonly IHttpClientFactory _http;
-    private readonly IConfiguration _config;
-
-    public NutritionPlanController(IHttpClientFactory http, IConfiguration config)
+    [Authorize(Roles = RoleNames.Admin)]
+    public class NutritionPlanController : Controller
     {
-        _http = http;
-        _config = config;
-    }
+        private readonly IHttpClientFactory _httpFactory;
+        private readonly IConfiguration _config;
 
-    public async Task<IActionResult> Index()
-    {
-        var client = _http.CreateClient("AuthorizedClient");
-        var list = await client.GetFromJsonAsync<List<NutritionPlanViewModel>>(
-            $"{_config["ApiBaseUrl"]}/api/nutritionplan");
-        return View(list);
-    }
+        public NutritionPlanController(IHttpClientFactory httpFactory, IConfiguration config)
+        {
+            _httpFactory = httpFactory;
+            _config = config;
+        }
 
-    public IActionResult Create()
-        => View(new NutritionPlanViewModel { StartDate = DateTime.Today, EndDate = DateTime.Today, UploadedAt = DateTime.UtcNow });
+        public async Task<IActionResult> Index()
+        {
+            var client = _httpFactory.CreateClient("AuthorizedClient");
+            var list = await client.GetFromJsonAsync<List<NutritionPlanViewModel>>(
+                $"{_config["ApiBaseUrl"]}/api/nutritionplan");
+            return View(list);
+        }
 
-    [HttpPost]
-    public async Task<IActionResult> Create(NutritionPlanViewModel vm)
-    {
-        if (!ModelState.IsValid) return View(vm);
-        var client = _http.CreateClient("AuthorizedClient");
-        var res = await client.PostAsJsonAsync($"{_config["ApiBaseUrl"]}/api/nutritionplan", vm);
-        return res.IsSuccessStatusCode ? RedirectToAction(nameof(Index)) : View(vm);
-    }
+        public IActionResult Create()
+        {
+            return View(new NutritionPlanUploadViewModel
+            {
+                StartDate = DateTime.Today,
+                EndDate = DateTime.Today
+            });
+        }
 
-    public async Task<IActionResult> Edit(int id)
-    {
-        var client = _http.CreateClient("AuthorizedClient");
-        var vm = await client.GetFromJsonAsync<NutritionPlanViewModel>($"{_config["ApiBaseUrl"]}/api/nutritionplan/{id}");
-        return vm is null ? NotFound() : View(vm);
-    }
+        [HttpPost]
+        public async Task<IActionResult> Create(NutritionPlanUploadViewModel vm)
+        {
+            if (!ModelState.IsValid)
+                return View(vm);
 
-    [HttpPost]
-    public async Task<IActionResult> Edit(int id, NutritionPlanViewModel vm)
-    {
-        if (!ModelState.IsValid) return View(vm);
-        var client = _http.CreateClient("AuthorizedClient");
-        var res = await client.PutAsJsonAsync($"{_config["ApiBaseUrl"]}/api/nutritionplan/{id}", vm);
-        return res.IsSuccessStatusCode ? RedirectToAction(nameof(Index)) : View(vm);
-    }
+            var client = _httpFactory.CreateClient("AuthorizedClient");
+            using var content = new MultipartFormDataContent();
 
-    public async Task<IActionResult> Delete(int id)
-    {
-        var client = _http.CreateClient("AuthorizedClient");
-        await client.DeleteAsync($"{_config["ApiBaseUrl"]}/api/nutritionplan/{id}");
-        return RedirectToAction(nameof(Index));
+            content.Add(new StringContent(vm.Team), "Team");
+            content.Add(new StringContent(vm.StartDate.ToString("o")), "StartDate");
+            content.Add(new StringContent(vm.EndDate.ToString("o")), "EndDate");
+
+            var streamContent = new StreamContent(vm.PdfFile.OpenReadStream());
+            streamContent.Headers.ContentType = new MediaTypeHeaderValue(vm.PdfFile.ContentType);
+            content.Add(streamContent, "PdfFile", vm.PdfFile.FileName);
+
+            var response = await client.PostAsync(
+                $"{_config["ApiBaseUrl"]}/api/nutritionplan",
+                content);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                ModelState.AddModelError("", "Plan yükleme sırasında bir hata oluştu.");
+                return View(vm);
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        public async Task<IActionResult> Edit(int id)
+        {
+            var client = _httpFactory.CreateClient("AuthorizedClient");
+            var dto = await client.GetFromJsonAsync<NutritionPlanViewModel>(
+                $"{_config["ApiBaseUrl"]}/api/nutritionplan/{id}");
+            if (dto is null) return NotFound();
+
+            var vm = new NutritionPlanUploadViewModel
+            {
+                Id = dto.Id,
+                Team = dto.Team,
+                StartDate = dto.StartDate,
+                EndDate = dto.EndDate,
+                ExistingFilePath = dto.FilePath,
+                ExistingFileName = Path.GetFileName(dto.FilePath)
+            };
+
+            return View(vm);
+        }
+
+
+        [HttpPost]
+        public async Task<IActionResult> Edit(int id, NutritionPlanUploadViewModel vm)
+        {
+            if (!ModelState.IsValid)
+                return View(vm);
+
+            var client = _httpFactory.CreateClient("AuthorizedClient");
+            using var content = new MultipartFormDataContent();
+
+            content.Add(new StringContent(vm.Team), "Team");
+            content.Add(new StringContent(vm.StartDate.ToString("o")), "StartDate");
+            content.Add(new StringContent(vm.EndDate.ToString("o")), "EndDate");
+
+            var streamContent = new StreamContent(vm.PdfFile.OpenReadStream());
+            streamContent.Headers.ContentType = new MediaTypeHeaderValue(vm.PdfFile.ContentType);
+            content.Add(streamContent, "PdfFile", vm.PdfFile.FileName);
+
+            var request = new HttpRequestMessage(HttpMethod.Put,
+                $"{_config["ApiBaseUrl"]}/api/nutritionplan/{id}")
+            {
+                Content = content
+            };
+
+            var response = await client.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                ModelState.AddModelError("", "Plan güncelleme sırasında bir hata oluştu.");
+                return View(vm);
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        public async Task<IActionResult> Delete(int id)
+        {
+            var client = _httpFactory.CreateClient("AuthorizedClient");
+            await client.DeleteAsync($"{_config["ApiBaseUrl"]}/api/nutritionplan/{id}");
+            return RedirectToAction(nameof(Index));
+        }
     }
 }

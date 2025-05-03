@@ -8,14 +8,16 @@ namespace Sportify.Domain.Entities
 {
     public class Document
     {
-        public int Id { get; set; }
-        public int UserId { get; set; }  // FK -> User
+            public int Id { get; set; }
+            public int UserId { get; set; }
 
-        public string FileName { get; set; } = null!;
-        public string FileType { get; set; } = null!;
-        public DateTime UploadDate { get; set; }
+            public string FileName { get; set; } = string.Empty;
+            public string FilePath { get; set; } = string.Empty;
+            public string FileType { get; set; } = string.Empty;
+            public DateTime UploadDate { get; set; } = DateTime.UtcNow;
 
-        // Navigation
-        public User? User { get; set; }
-    }
+
+            public User User { get; set; } = null!;
+        }
+
 }
