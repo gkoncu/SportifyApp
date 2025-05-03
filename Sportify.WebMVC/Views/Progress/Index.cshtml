@@ -1,0 +1,44 @@
+﻿@model IEnumerable<Sportify.WebMVC.Models.ProgressViewModel>
+
+<h2>Gelişim Takibi</h2>
+<p><a asp-action="Create" class="btn btn-success">Yeni Kayıt</a></p>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Öğrenci ID</th>
+            <th>Tarih</th>
+            <th>Boy (cm)</th>
+            <th>Ağırlık (kg)</th>
+            <th>BMI</th>
+            <th>Wingspan (cm)</th>
+            <th>Yatay Zıplama (cm)</th>
+            <th>Dikey Zıplama (cm)</th>
+            <th>Oturarak Uzunluk (cm)</th>
+            <th>20m Hız (s)</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@p.UserId</td>
+                <td>@p.Date.ToString("dd.MM.yyyy")</td>
+                <td>@p.HeightCm</td>
+                <td>@p.WeightKg</td>
+                <td>@p.Bmi</td>
+                <td>@p.WingspanCm</td>
+                <td>@p.JumpHorizontalCm</td>
+                <td>@p.JumpVerticalCm</td>
+                <td>@p.SitReachCm</td>
+                <td>@p.Speed20mSec</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-primary">Düzenle</a>
+                    <a asp-action="Delete" asp-route-id="@p.Id" class="btn btn-sm btn-danger"
+                       onclick="return confirm('Silmek istediğinize emin misiniz?');">Sil</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
