@@ -1,7 +1,13 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
-using Sportify.Application.Services.Common;
+using Sportify.Api.DTOs;
 using Sportify.Domain.Entities;
+using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
@@ -9,34 +15,91 @@ namespace Sportify.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Admin)]
-public class NutritionPlanController(ICrudService<NutritionPlan> service) : ControllerBase
+public class NutritionPlanController : ControllerBase
 {
+    private readonly AppDbContext _db;
+    private readonly IWebHostEnvironment _env;
+
+    public NutritionPlanController(AppDbContext db, IWebHostEnvironment env)
+    {
+        _db = db;
+        _env = env;
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetAll()
-        => Ok((await service.GetAllAsync()).OrderByDescending(x => x.UploadedAt));
+    {
+        var list = _db.NutritionPlans
+            .OrderByDescending(x => x.UploadedAt)
+            .ToList();
+        return Ok(list);
+    }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
-        => (await service.GetByIdAsync(id)) is NutritionPlan np
-            ? Ok(np)
-            : NotFound();
+    {
+        var item = await _db.NutritionPlans.FindAsync(id);
+        return item is null ? NotFound() : Ok(item);
+    }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] NutritionPlan entity)
+    public async Task<IActionResult> Create([FromForm] NutritionPlanUploadDto dto)
     {
-        var created = await service.CreateAsync(entity);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        var uploadsRoot = Path.Combine(_env.WebRootPath, "uploads", "nutritionplans");
+        Directory.CreateDirectory(uploadsRoot);
+
+        var uniqueName = $"{Guid.NewGuid()}{Path.GetExtension(dto.PdfFile.FileName)}";
+        var fullPath = Path.Combine(uploadsRoot, uniqueName);
+        using var fs = System.IO.File.Create(fullPath);
+        await dto.PdfFile.CopyToAsync(fs);
+
+        var plan = new NutritionPlan
+        {
+            Team = dto.Team,
+            FilePath = $"uploads/nutritionplans/{uniqueName}",
+            StartDate = dto.StartDate,
+            EndDate = dto.EndDate,
+            UploadedAt = DateTime.UtcNow
+        };
+
+        _db.NutritionPlans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetById), new { id = plan.Id }, plan);
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(int id, [FromBody] NutritionPlan entity)
-        => (await service.UpdateAsync(id, entity)) is NutritionPlan updated
-            ? Ok(updated)
-            : NotFound();
+    public async Task<IActionResult> Update(int id, [FromForm] NutritionPlanUploadDto dto)
+    {
+        var plan = await _db.NutritionPlans.FindAsync(id);
+        if (plan is null) return NotFound();
+
+        var uploadsRoot = Path.Combine(_env.WebRootPath, "uploads", "nutritionplans");
+        Directory.CreateDirectory(uploadsRoot);
+
+        var uniqueName = $"{Guid.NewGuid()}{Path.GetExtension(dto.PdfFile.FileName)}";
+        var fullPath = Path.Combine(uploadsRoot, uniqueName);
+        using var fs = System.IO.File.Create(fullPath);
+        await dto.PdfFile.CopyToAsync(fs);
+
+        plan.Team = dto.Team;
+        plan.FilePath = $"uploads/nutritionplans/{uniqueName}";
+        plan.StartDate = dto.StartDate;
+        plan.EndDate = dto.EndDate;
+        plan.UploadedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+        return Ok(plan);
+    }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
-        => await service.DeleteAsync(id)
-            ? NoContent()
-            : NotFound();
+    {
+        var plan = await _db.NutritionPlans.FindAsync(id);
+        if (plan is null) return NotFound();
+
+        _db.NutritionPlans.Remove(plan);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
 }
