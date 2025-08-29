@@ -1,18 +1,22 @@
-﻿@model List<Sportify.WebMVC.Models.AnnouncementViewModel>
+﻿@model IEnumerable<Sportify.WebMVC.Models.AnnouncementViewModel>
 
 @{
     ViewData["Title"] = "Duyurular";
 }
 
-<h2>Duyurular</h2>
+<h2>@ViewData["Title"]</h2>
 
-<a class="btn btn-primary mb-3" href="/Announcements/Create">Yeni Duyuru Ekle</a>
+<p>
+    <a asp-action="Create" class="btn btn-success">Yeni Duyuru Ekle</a>
+</p>
 
-<table class="table table-bordered">
+<table class="table table-striped">
     <thead>
         <tr>
             <th>Başlık</th>
+            <th>İçerik</th>
             <th>Tarih</th>
+            <th>İşlemler</th>
         </tr>
     </thead>
     <tbody>
@@ -20,7 +24,15 @@
         {
             <tr>
                 <td>@item.Title</td>
-                <td>@item.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                <td>@item.Content</td>
+                <td>@item.Date.ToString("dd.MM.yyyy")</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-primary">Düzenle</a>
+                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-danger"
+                       onclick="return confirm('Bu duyuruyu silmek istediğinize emin misiniz?');">
+                        Sil
+                    </a>
+                </td>
             </tr>
         }
     </tbody>

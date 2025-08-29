@@ -1,51 +1,76 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Net.Http.Json;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Shared.Constants;
 using Sportify.WebMVC.Models;
-using System.Text.Json;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = "admin")]
-public class AnnouncementsController(IHttpClientFactory httpClientFactory, IConfiguration config) : Controller
+[Authorize(Roles = RoleNames.Admin)]
+public class AnnouncementsController(IHttpClientFactory _http, IConfiguration _config) : Controller
 {
-    [HttpGet]
+
     public async Task<IActionResult> Index()
     {
-        var client = httpClientFactory.CreateClient("AuthorizedClient");
-        var response = await client.GetAsync($"{config["ApiBaseUrl"]}/api/announcement");
-
-        if (!response.IsSuccessStatusCode)
-            return View(new List<AnnouncementViewModel>());
-
-        var json = await response.Content.ReadAsStringAsync();
-        var list = JsonSerializer.Deserialize<List<AnnouncementViewModel>>(json, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        });
-
+        var client = _http.CreateClient("AuthorizedClient");
+        var list = await client.GetFromJsonAsync<List<AnnouncementViewModel>>(
+            $"{_config["ApiBaseUrl"]}/api/announcement");
         return View(list);
     }
 
-    [HttpGet]
-    public IActionResult Create() => View();
+    public IActionResult Create() =>
+        View(new AnnouncementViewModel { Date = DateTime.Today });
 
     [HttpPost]
-    public async Task<IActionResult> Create(AnnouncementViewModel model)
+    public async Task<IActionResult> Create(AnnouncementViewModel vm)
     {
-        if (!ModelState.IsValid)
-            return View(model);
+        if (!ModelState.IsValid) return View(vm);
+        var client = _http.CreateClient("AuthorizedClient");
+        var res = await client.PostAsJsonAsync(
+            $"{_config["ApiBaseUrl"]}/api/announcement", vm);
+        if (res.IsSuccessStatusCode)
+            return RedirectToAction(nameof(Index));
+        ModelState.AddModelError("", "Duyuru oluşturulamadı.");
+        return View(vm);
+    }
 
-        var client = httpClientFactory.CreateClient("AuthorizedClient");
+    public async Task<IActionResult> Edit(int id)
+    {
+        var client = _http.CreateClient("AuthorizedClient");
+        var vm = await client.GetFromJsonAsync<AnnouncementViewModel>(
+            $"{_config["ApiBaseUrl"]}/api/announcement/{id}");
+        if (vm is null) return NotFound();
+        return View(vm);
+    }
 
-        var response = await client.PostAsJsonAsync($"{config["ApiBaseUrl"]}/api/announcement", model);
+    [HttpPost]
+    public async Task<IActionResult> Edit(int id, AnnouncementViewModel vm)
+    {
+        if (!ModelState.IsValid) return View(vm);
+        var client = _http.CreateClient("AuthorizedClient");
+        var res = await client.PutAsJsonAsync(
+            $"{_config["ApiBaseUrl"]}/api/announcement/{id}", vm);
+        if (res.IsSuccessStatusCode)
+            return RedirectToAction(nameof(Index));
+        ModelState.AddModelError("", "Duyuru güncellenemedi.");
+        return View(vm);
+    }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            ModelState.AddModelError("", "Duyuru eklenemedi.");
-            return View(model);
-        }
+    public async Task<IActionResult> Delete(int id)
+    {
+        var client = _http.CreateClient("AuthorizedClient");
+        var vm = await client.GetFromJsonAsync<AnnouncementViewModel>(
+            $"{_config["ApiBaseUrl"]}/api/announcement/{id}");
+        if (vm is null) return NotFound();
+        return View(vm);
+    }
 
-        return RedirectToAction("Index");
+    [HttpPost]
+    public async Task<IActionResult> DeleteConfirmed(int id)
+    {
+        var client = _http.CreateClient("AuthorizedClient");
+        await client.DeleteAsync($"{_config["ApiBaseUrl"]}/api/announcement/{id}");
+        return RedirectToAction(nameof(Index));
     }
 }
-
