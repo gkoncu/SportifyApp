@@ -8,12 +8,12 @@ using Sportify.WebMVC.Models;
 namespace Sportify.WebMVC.Controllers;
 
 [Authorize(Roles = RoleNames.Admin)]
-public class AnnouncementsController(IHttpClientFactory _http, IConfiguration _config) : Controller
+public class AnnouncementsController(IHttpClientFactory _httpClientFactory, IConfiguration _config) : Controller
 {
 
     public async Task<IActionResult> Index()
     {
-        var client = _http.CreateClient("AuthorizedClient");
+        var client = _httpClientFactory.CreateClient("AuthorizedClient");
         var list = await client.GetFromJsonAsync<List<AnnouncementViewModel>>(
             $"{_config["ApiBaseUrl"]}/api/announcement");
         return View(list);
@@ -26,7 +26,7 @@ public class AnnouncementsController(IHttpClientFactory _http, IConfiguration _c
     public async Task<IActionResult> Create(AnnouncementViewModel vm)
     {
         if (!ModelState.IsValid) return View(vm);
-        var client = _http.CreateClient("AuthorizedClient");
+        var client = _httpClientFactory.CreateClient("AuthorizedClient");
         var res = await client.PostAsJsonAsync(
             $"{_config["ApiBaseUrl"]}/api/announcement", vm);
         if (res.IsSuccessStatusCode)
@@ -37,7 +37,7 @@ public class AnnouncementsController(IHttpClientFactory _http, IConfiguration _c
 
     public async Task<IActionResult> Edit(int id)
     {
-        var client = _http.CreateClient("AuthorizedClient");
+        var client = _httpClientFactory.CreateClient("AuthorizedClient");
         var vm = await client.GetFromJsonAsync<AnnouncementViewModel>(
             $"{_config["ApiBaseUrl"]}/api/announcement/{id}");
         if (vm is null) return NotFound();
@@ -48,7 +48,7 @@ public class AnnouncementsController(IHttpClientFactory _http, IConfiguration _c
     public async Task<IActionResult> Edit(int id, AnnouncementViewModel vm)
     {
         if (!ModelState.IsValid) return View(vm);
-        var client = _http.CreateClient("AuthorizedClient");
+        var client = _httpClientFactory.CreateClient("AuthorizedClient");
         var res = await client.PutAsJsonAsync(
             $"{_config["ApiBaseUrl"]}/api/announcement/{id}", vm);
         if (res.IsSuccessStatusCode)
@@ -59,7 +59,7 @@ public class AnnouncementsController(IHttpClientFactory _http, IConfiguration _c
 
     public async Task<IActionResult> Delete(int id)
     {
-        var client = _http.CreateClient("AuthorizedClient");
+        var client = _httpClientFactory.CreateClient("AuthorizedClient");
         var vm = await client.GetFromJsonAsync<AnnouncementViewModel>(
             $"{_config["ApiBaseUrl"]}/api/announcement/{id}");
         if (vm is null) return NotFound();
@@ -69,7 +69,7 @@ public class AnnouncementsController(IHttpClientFactory _http, IConfiguration _c
     [HttpPost]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
-        var client = _http.CreateClient("AuthorizedClient");
+        var client = _httpClientFactory.CreateClient("AuthorizedClient");
         await client.DeleteAsync($"{_config["ApiBaseUrl"]}/api/announcement/{id}");
         return RedirectToAction(nameof(Index));
     }
