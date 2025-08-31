@@ -8,9 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 
-builder.Services.AddFluentValidationAutoValidation().
-AddFluentValidationClientsideAdapters().
-AddValidatorsFromAssemblyContaining<Program>();
+builder.Services.AddFluentValidationAutoValidation()
+    .AddFluentValidationClientsideAdapters()
+    .AddValidatorsFromAssemblyContaining<Program>();
 
 builder.Services.AddHttpContextAccessor();
 
@@ -27,8 +27,18 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddTransient<AuthHeaderHandler>();
 
-builder.Services.AddHttpClient("AuthorizedClient")
-    .AddHttpMessageHandler<AuthHeaderHandler>();
+builder.Services.AddHttpClient("AuthorizedClient", (sp, client) =>
+{
+    var cfg = sp.GetRequiredService<IConfiguration>();
+    var baseUrl = cfg["ApiBaseUrl"];
+    if (string.IsNullOrWhiteSpace(baseUrl))
+        throw new InvalidOperationException("ApiBaseUrl not set (appsettings.json).");
+
+    if (!baseUrl.EndsWith("/")) baseUrl += "/";
+
+    client.BaseAddress = new Uri(baseUrl);
+})
+.AddHttpMessageHandler<AuthHeaderHandler>();
 
 var app = builder.Build();
 
