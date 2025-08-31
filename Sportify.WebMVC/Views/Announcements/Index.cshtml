@@ -16,7 +16,7 @@
             <th>Başlık</th>
             <th>İçerik</th>
             <th>Tarih</th>
-            <th>İşlemler</th>
+            <th class="text-end">İşlemler</th>
         </tr>
     </thead>
     <tbody>
@@ -26,12 +26,19 @@
                 <td>@item.Title</td>
                 <td>@item.Content</td>
                 <td>@item.Date.ToString("dd.MM.yyyy")</td>
-                <td>
-                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-primary">Düzenle</a>
-                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-danger"
-                       onclick="return confirm('Bu duyuruyu silmek istediğinize emin misiniz?');">
-                        Sil
-                    </a>
+                <td class="text-end">
+                    <a asp-action="Edit"
+                       asp-route-id="@item.Id"
+                       class="btn btn-sm btn-primary">Düzenle</a>
+
+                    <form asp-action="Delete"
+                          asp-route-id="@item.Id"
+                          method="post"
+                          class="d-inline"
+                          onsubmit="return confirm('Bu duyuruyu silmek istediğinize emin misiniz?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-danger">Sil</button>
+                    </form>
                 </td>
             </tr>
         }
