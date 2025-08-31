@@ -1,76 +1,35 @@
-﻿using System.Net.Http.Json;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Sportify.Shared.Constants;
+using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = RoleNames.Admin)]
-public class AnnouncementsController(IHttpClientFactory _http, IConfiguration _config) : Controller
+[Authorize(Roles = "admin")]
+public sealed class AnnouncementsController : BaseController
 {
+    public AnnouncementsController(IHttpClientFactory httpClientFactory) : base(httpClientFactory) { }
 
-    public async Task<IActionResult> Index()
-    {
-        var client = _http.CreateClient("AuthorizedClient");
-        var list = await client.GetFromJsonAsync<List<AnnouncementViewModel>>(
-            $"{_config["ApiBaseUrl"]}/api/announcement");
-        return View(list);
-    }
+    public Task<IActionResult> Index() =>
+        GetList<AnnouncementViewModel>("api/Announcement");
 
-    public IActionResult Create() =>
-        View(new AnnouncementViewModel { Date = DateTime.Today });
+    public Task<IActionResult> Details(int id) =>
+        GetOne<AnnouncementViewModel>($"api/Announcement/{id}");
+
+    public IActionResult Create() => View(new AnnouncementViewModel { IsActive = true });
 
     [HttpPost]
-    public async Task<IActionResult> Create(AnnouncementViewModel vm)
-    {
-        if (!ModelState.IsValid) return View(vm);
-        var client = _http.CreateClient("AuthorizedClient");
-        var res = await client.PostAsJsonAsync(
-            $"{_config["ApiBaseUrl"]}/api/announcement", vm);
-        if (res.IsSuccessStatusCode)
-            return RedirectToAction(nameof(Index));
-        ModelState.AddModelError("", "Duyuru oluşturulamadı.");
-        return View(vm);
-    }
+    public Task<IActionResult> Create(AnnouncementViewModel model) =>
+        PostJson("api/Announcement", model, nameof(Index));
 
-    public async Task<IActionResult> Edit(int id)
-    {
-        var client = _http.CreateClient("AuthorizedClient");
-        var vm = await client.GetFromJsonAsync<AnnouncementViewModel>(
-            $"{_config["ApiBaseUrl"]}/api/announcement/{id}");
-        if (vm is null) return NotFound();
-        return View(vm);
-    }
+    public Task<IActionResult> Edit(int id) =>
+        GetOne<AnnouncementViewModel>($"api/Announcement/{id}");
 
     [HttpPost]
-    public async Task<IActionResult> Edit(int id, AnnouncementViewModel vm)
-    {
-        if (!ModelState.IsValid) return View(vm);
-        var client = _http.CreateClient("AuthorizedClient");
-        var res = await client.PutAsJsonAsync(
-            $"{_config["ApiBaseUrl"]}/api/announcement/{id}", vm);
-        if (res.IsSuccessStatusCode)
-            return RedirectToAction(nameof(Index));
-        ModelState.AddModelError("", "Duyuru güncellenemedi.");
-        return View(vm);
-    }
-
-    public async Task<IActionResult> Delete(int id)
-    {
-        var client = _http.CreateClient("AuthorizedClient");
-        var vm = await client.GetFromJsonAsync<AnnouncementViewModel>(
-            $"{_config["ApiBaseUrl"]}/api/announcement/{id}");
-        if (vm is null) return NotFound();
-        return View(vm);
-    }
+    public Task<IActionResult> Edit(int id, AnnouncementViewModel model) =>
+        PutJson($"api/Announcement/{id}", model, nameof(Index));
 
     [HttpPost]
-    public async Task<IActionResult> DeleteConfirmed(int id)
-    {
-        var client = _http.CreateClient("AuthorizedClient");
-        await client.DeleteAsync($"{_config["ApiBaseUrl"]}/api/announcement/{id}");
-        return RedirectToAction(nameof(Index));
-    }
+    public Task<IActionResult> Delete(int id) =>
+        DeleteItem($"api/Announcement/{id}", nameof(Index));
 }
