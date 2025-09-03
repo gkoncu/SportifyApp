@@ -1,6 +1,8 @@
 ﻿namespace Sportify.WebMVC.Models
 {
-    public class StudentListItemViewModel
+    public sealed class StudentListItemViewModel
     {
+        public int Id { get; set; }
+        public string FullName { get; set; } = "";
     }
 }
