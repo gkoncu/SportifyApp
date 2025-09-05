@@ -1,7 +1,8 @@
 ﻿@model Sportify.WebMVC.Models.PaymentListVm
 @{
     ViewData["Title"] = "Ödemeler";
-    var students = (List<Sportify.WebMVC.Models.StudentListItemViewModel>) (ViewBag.Students ?? new());
+    var students = ViewBag.Students as List<Sportify.WebMVC.Models.StudentListItemViewModel>
+                   ?? new List<Sportify.WebMVC.Models.StudentListItemViewModel>();
 }
 
 <h2>@ViewData["Title"]</h2>
@@ -15,17 +16,21 @@
             <option value="">— Öğrenci seçin —</option>
             @foreach (var st in students)
             {
-                <option value="@st.Id" selected="@(st.Id == Model.StudentId)">
+                <option value="@st.Id" @(st.Id == Model.StudentId ? "selected" : "")>
                     @st.FullName
                 </option>
             }
         </select>
     </div>
     <div class="col-md-2">
-        <input name="year" type="number" class="form-control" value="@(Model.Year == 0 ? DateTime.UtcNow.Year : Model.Year)" placeholder="Yıl" />
+        <input name="year" type="number" class="form-control"
+               value="@(Model.Year == 0 ? DateTime.UtcNow.Year : Model.Year)"
+               placeholder="Yıl" />
     </div>
     <div class="col-md-2">
-        <input name="month" type="number" min="1" max="12" class="form-control" value="@(Model.Month == 0 ? DateTime.UtcNow.Month : Model.Month)" placeholder="Ay" />
+        <input name="month" type="number" min="1" max="12" class="form-control"
+               value="@(Model.Month == 0 ? DateTime.UtcNow.Month : Model.Month)"
+               placeholder="Ay" />
     </div>
     <div class="col-md-4 text-end">
         <button class="btn btn-primary">Listele</button>
