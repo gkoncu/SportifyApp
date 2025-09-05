@@ -13,6 +13,7 @@ namespace Sportify.Infrastructure.Persistence.Configurations
             b.Property(x => x.Amount).HasColumnType("decimal(18,2)");
             b.Property(x => x.DateUtc).IsRequired();
             b.Property(x => x.Description).HasMaxLength(500);
+            //b.HasOne<User>.WithMany().HasForeignKey(x => x.StudentId);
         }
     }
 }
