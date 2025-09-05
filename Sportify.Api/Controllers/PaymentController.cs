@@ -12,7 +12,7 @@ namespace Sportify.Api.Controllers;
 [Authorize(Roles = RoleNames.Admin)]
 public class PaymentController(AppDbContext db) : ControllerBase
 {
-    // GET /api/Payments/by-student/5?year=2025&month=9
+    // GET /api/Payment/by-student/5?year=2025&month=9
     [HttpGet("by-student/{studentId}")]
     public async Task<IActionResult> GetByStudentMonth(int studentId, int? year, int? month)
     {
