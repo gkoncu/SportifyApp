@@ -1,7 +1,8 @@
 ﻿@model Sportify.WebMVC.Models.PaymentCreateVm
 @{
     ViewData["Title"] = "Ödeme Ekle";
-    var students = (List<Sportify.WebMVC.Models.StudentListItemViewModel>)(ViewBag.Students ?? new());
+    var students = ViewBag.Students as List<Sportify.WebMVC.Models.StudentListItemViewModel>
+                   ?? new List<Sportify.WebMVC.Models.StudentListItemViewModel>();
 }
 
 <h2>@ViewData["Title"]</h2>
@@ -17,7 +18,14 @@
             <option value="">— Seçin —</option>
             @foreach (var st in students)
             {
-                <option value="@st.Id" selected="@(st.Id == Model.StudentId)">@st.FullName</option>
+                if (st.Id == Model.StudentId)
+                {
+                    <option value="@st.Id" selected>@st.FullName</option>
+                }
+                else
+                {
+                    <option value="@st.Id">@st.FullName</option>
+                }
             }
         </select>
         <span asp-validation-for="StudentId" class="text-danger"></span>
