@@ -1,0 +1,48 @@
+﻿@model Sportify.WebMVC.Models.PaymentCreateVm
+@{
+    ViewData["Title"] = "Ödeme Ekle";
+    var students = (List<Sportify.WebMVC.Models.StudentListItemViewModel>)(ViewBag.Students ?? new());
+}
+
+<h2>@ViewData["Title"]</h2>
+<hr />
+
+<form asp-action="Create" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label class="form-label">Öğrenci</label>
+        <select asp-for="StudentId" class="form-select">
+            <option value="">— Seçin —</option>
+            @foreach (var st in students)
+            {
+                <option value="@st.Id" selected="@(st.Id == Model.StudentId)">@st.FullName</option>
+            }
+        </select>
+        <span asp-validation-for="StudentId" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Tutar</label>
+        <input asp-for="Amount" type="number" step="0.01" class="form-control" />
+        <span asp-validation-for="Amount" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Tarih</label>
+        <input asp-for="DateUtc" type="date" class="form-control" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Açıklama</label>
+        <input asp-for="Description" class="form-control" />
+    </div>
+
+    <button class="btn btn-primary">Kaydet</button>
+    <a asp-action="Index" class="btn btn-secondary">İptal</a>
+</form>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+ }
