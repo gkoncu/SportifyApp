@@ -1,0 +1,71 @@
+﻿@model Sportify.WebMVC.Models.PaymentListVm
+@{
+    ViewData["Title"] = "Ödemeler";
+    var students = (List<Sportify.WebMVC.Models.StudentListItemViewModel>) (ViewBag.Students ?? new());
+}
+
+<h2>@ViewData["Title"]</h2>
+
+@if (TempData["Success"] is string s) { <div class="alert alert-success">@s</div> }
+@if (TempData["Error"]   is string e) { <div class="alert alert-danger">@e</div> }
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <select name="studentId" class="form-select">
+            <option value="">— Öğrenci seçin —</option>
+            @foreach (var st in students)
+            {
+                <option value="@st.Id" selected="@(st.Id == Model.StudentId)">
+                    @st.FullName
+                </option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input name="year" type="number" class="form-control" value="@(Model.Year == 0 ? DateTime.UtcNow.Year : Model.Year)" placeholder="Yıl" />
+    </div>
+    <div class="col-md-2">
+        <input name="month" type="number" min="1" max="12" class="form-control" value="@(Model.Month == 0 ? DateTime.UtcNow.Month : Model.Month)" placeholder="Ay" />
+    </div>
+    <div class="col-md-4 text-end">
+        <button class="btn btn-primary">Listele</button>
+        @if (Model.StudentId > 0)
+        {
+            <a asp-action="Create" asp-route-studentId="@Model.StudentId" class="btn btn-success">+ Ödeme Ekle</a>
+        }
+    </div>
+</form>
+
+@if (Model.StudentId <= 0)
+{
+    <div class="alert alert-info">Lütfen bir öğrenci seçin.</div>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Tarih</th>
+                <th class="text-end">Tutar</th>
+                <th>Açıklama</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var p in Model.Items)
+        {
+            <tr>
+                <td>@p.DateUtc.ToLocalTime().ToString("dd.MM.yyyy")</td>
+                <td class="text-end">@p.Amount.ToString("N2")</td>
+                <td>@p.Description</td>
+            </tr>
+        }
+        </tbody>
+        <tfoot>
+            <tr>
+                <th>Toplam</th>
+                <th class="text-end">@Model.Total.ToString("N2")</th>
+                <th></th>
+            </tr>
+        </tfoot>
+    </table>
+}
