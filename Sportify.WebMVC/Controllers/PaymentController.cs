@@ -22,7 +22,7 @@ public sealed class PaymentController : BaseController
         var y = year ?? DateTime.UtcNow.Year;
         var m = month ?? DateTime.UtcNow.Month;
 
-        var resp = await Api.GetFromJsonAsync<PaymentListVm>($"api/Payments/by-student/{studentId}?year={y}&month={m}");
+        var resp = await Api.GetFromJsonAsync<PaymentListVm>($"api/Payment/by-student/{studentId}?year={y}&month={m}");
         if (resp is null) return View(new PaymentListVm { StudentId = studentId.Value, Year = y, Month = m });
 
         return View(resp);
@@ -48,7 +48,7 @@ public sealed class PaymentController : BaseController
         if (model.Amount <= 0) ModelState.AddModelError(nameof(model.Amount), "Tutar pozitif olmalı.");
         if (!ModelState.IsValid) return await Create(model.StudentId);
 
-        var res = await Api.PostAsJsonAsync("api/Payments", model);
+        var res = await Api.PostAsJsonAsync("api/Payment", model);
         if (!res.IsSuccessStatusCode)
         {
             TempData["Error"] = $"Ödeme eklenemedi: {(int)res.StatusCode} {res.ReasonPhrase}";
