@@ -1,0 +1,36 @@
+﻿@model Sportify.WebMVC.Models.ClassViewModel
+
+@{
+    ViewData["Title"] = "Sınıf Düzenle";
+    var createdText = Model?.CreatedAt.HasValue == true
+        ? Model.CreatedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+        : "-";
+}
+
+<h2>@ViewData["Title"]</h2>
+<hr />
+
+<form asp-action="Edit" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label">Adı</label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Oluşturulma</label>
+        <input class="form-control" value="@createdText" disabled />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Kaydet</button>
+    <a asp-action="Index" class="btn btn-secondary">İptal</a>
+</form>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+ }

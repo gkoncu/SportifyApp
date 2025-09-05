@@ -1,14 +1,21 @@
 ﻿@model List<Sportify.WebMVC.Models.ClassViewModel>
 
-<h2>Sınıflar</h2>
+@{
+    ViewData["Title"] = "Sınıflar";
+}
 
-<a href="/Classes/Create">Yeni Sınıf Ekle</a>
+<h2>@ViewData["Title"]</h2>
 
-<table>
+<p>
+    <a asp-controller="Classes" asp-action="Create" class="btn btn-success">Yeni Sınıf Ekle</a>
+</p>
+
+<table class="table table-striped">
     <thead>
         <tr>
             <th>Adı</th>
             <th>Oluşturulma</th>
+            <th class="text-end">İşlemler</th>
         </tr>
     </thead>
     <tbody>
@@ -17,6 +24,22 @@
             <tr>
                 <td>@item.Name</td>
                 <td>@(item.CreatedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "-")</td>
+                <td class="text-end">
+                    <a asp-controller="Classes"
+                       asp-action="Edit"
+                       asp-route-id="@item.Id"
+                       class="btn btn-sm btn-primary">Düzenle</a>
+
+                    <form asp-controller="Classes"
+                          asp-action="Delete"
+                          asp-route-id="@item.Id"
+                          method="post"
+                          class="d-inline"
+                          onsubmit="return confirm('Bu sınıfı silmek istediğinize emin misiniz?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-danger">Sil</button>
+                    </form>
+                </td>
             </tr>
         }
     </tbody>

@@ -1,0 +1,53 @@
+﻿@model List<Sportify.WebMVC.Models.AttendanceItemViewModel>
+
+@{
+    ViewData["Title"] = "Bugünkü Yoklama";
+    var classId = (int)ViewBag.ClassId;
+    var dateUtc = ((DateTime)ViewBag.DateUtc).ToString("yyyy-MM-dd");
+}
+
+<h2>@ViewData["Title"] (Sınıf: @classId)</h2>
+
+@if (TempData["Success"] is string s)
+{
+     <div class="alert alert-success">@s</div>
+}
+@if (TempData["Error"] is string e)
+{
+     <div class="alert alert-danger">@e</div>
+}
+
+<form asp-action="Mark" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="ClassId" value="@classId" />
+    <input type="hidden" name="DateUtc" value="@dateUtc" />
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th style="width:60px;">#</th>
+                <th>Öğrenci</th>
+                <th style="width:120px;">Katıldı</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (int i = 0; i < Model.Count; i++)
+            {
+                var item = Model[i];
+                <tr>
+                    <td>@(i + 1)</td>
+                    <td>@item.FullName</td>
+                    <td>
+                        <input type="checkbox"
+                               name="PresentIds"
+                               value="@item.StudentId"
+                        @(item.Present ? "checked" : "") />
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <button class="btn btn-primary">Kaydet</button>
+    <a class="btn btn-secondary" href="@Url.Action("Index","Classes")">Sınıflara Dön</a>
+</form>

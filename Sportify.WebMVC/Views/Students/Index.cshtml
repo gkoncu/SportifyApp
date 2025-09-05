@@ -1,0 +1,25 @@
+﻿@model IEnumerable<Sportify.WebMVC.Models.StudentListItemViewModel>
+
+@{
+    ViewData["Title"] = "Öğrenciler";
+}
+
+<h2>@ViewData["Title"]</h2>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Id</th>
+            <th>Ad Soyad</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var s in Model)
+        {
+            <tr>
+                <td>@s.Id</td>
+                <td>@s.FullName</td>
+            </tr>
+        }
+    </tbody>
+</table>
