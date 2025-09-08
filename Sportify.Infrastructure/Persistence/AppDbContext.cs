@@ -22,6 +22,7 @@ namespace Sportify.Infrastructure.Persistence
         public DbSet<Announcement> Announcements => Set<Announcement>();
         public DbSet<ClassEntity> Classes => Set<ClassEntity>();
         public DbSet<Attendance> Attendances => Set<Attendance>();
+        public DbSet<Payment> Payments => Set<Payment>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
