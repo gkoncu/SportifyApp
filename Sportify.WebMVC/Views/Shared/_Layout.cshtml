@@ -1,50 +1,93 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@using Microsoft.AspNetCore.Http
+@inject IHttpContextAccessor HttpAccessor
+
+<!DOCTYPE html>
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Sportify.WebMVC</title>
-    <script type="importmap"></script>
+    <title>@(ViewData["Title"] is string t && !string.IsNullOrWhiteSpace(t) ? t + " • " : "")Sportify Admin</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Sportify.WebMVC.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Sportify.WebMVC</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
+<body class="bg-light">
+    <header class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
         <div class="container">
-            &copy; 2025 - Sportify.WebMVC - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            <a class="navbar-brand fw-semibold" asp-controller="Dashboard" asp-action="Index">Sportify Admin</a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#topNav"
+                    aria-controls="topNav" aria-expanded="false" aria-label="Menüyü aç/kapat">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <nav id="topNav" class="collapse navbar-collapse">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Dashboard" asp-action="Index">Panel</a>
+                    </li>
+
+                    @* Yönetici & Öğretmen *@
+                    @if (User.IsInRole("admin") || User.IsInRole("teacher"))
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Announcements" asp-action="Index">Duyurular</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Classes" asp-action="Index">Sınıflar</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Attendance" asp-action="Index">Yoklama</a>
+                        </li>
+                    }
+
+                    @* Yönetici & Muhasebe *@
+                    @if (User.IsInRole("admin") || User.IsInRole("finance"))
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Payment" asp-action="Index">Ödemeler</a>
+                        </li>
+                    }
+                </ul>
+
+                <ul class="navbar-nav ms-auto">
+                    @if (User?.Identity?.IsAuthenticated ?? false)
+                    {
+                        <li class="nav-item">
+                            <span class="navbar-text me-2">
+                                @(User?.Identity?.Name ?? "Kullanıcı")
+                            </span>
+                        </li>
+                        <li class="nav-item">
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button class="btn btn-sm btn-outline-light">Çıkış</button>
+                            </form>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="nav-item">
+                            <a class="btn btn-sm btn-outline-light" asp-controller="Account" asp-action="Login">Giriş</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container my-4">
+        <partial name="_Alerts" />
+        @RenderBody()
+    </main>
+
+    <footer class="border-top py-3">
+        <div class="container text-muted small">
+            © @(DateTime.Now.Year) Sportify
         </div>
     </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
