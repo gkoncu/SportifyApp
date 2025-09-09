@@ -1,27 +1,28 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Sportify.Shared.Constants;
+using System.Net.Http.Json;
+using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 
-namespace Sportify.WebMVC.Controllers
+namespace Sportify.WebMVC.Controllers;
+
+[Authorize]
+public sealed class DashboardController : BaseController
 {
-    [Authorize(Roles = RoleNames.Admin)]
-    public class DashboardController : Controller
+    public DashboardController(IHttpClientFactory http) : base(http) { }
+
+    public async Task<IActionResult> Index()
     {
+        var profile = await Api.GetFromJsonAsync<UserProfileVm>("api/User/profile");
 
-        //feyk ulan bu ! üstünde kütahya porselen yazıyo
-        public IActionResult Index()
+        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("api/Class") ?? new();
+
+        var vm = new DashboardIndexVm
         {
-            var model = new DashboardViewModel
-            {
-                TotalUsers = 134,
-                TotalAnnouncements = 6,
-                TotalMatches = 14,
-                PendingPayments = 9
-            };
+            Profile = profile,
+            Classes = classes
+        };
 
-            return View(model);
-        }
-
+        return View(vm);
     }
 }
