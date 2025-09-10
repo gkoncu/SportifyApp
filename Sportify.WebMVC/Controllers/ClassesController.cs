@@ -19,8 +19,26 @@ public sealed class ClassesController : BaseController
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public Task<IActionResult> Create(ClassViewModel model) =>
-        PostJson(ResourcePath, model, nameof(Index));
+    public async Task<IActionResult> Create(ClassViewModel model)
+    {
+        if (string.IsNullOrWhiteSpace(model.Name))
+        {
+            ModelState.AddModelError(nameof(model.Name), "Sınıf adı zorunludur.");
+            return View(model);
+        }
+
+        var payload = new { name = model.Name };
+        var res = await Api.PostAsJsonAsync("api/Class", payload);
+
+        if (!res.IsSuccessStatusCode)
+        {
+            TempData["Error"] = $"Kaydedilemedi: {(int)res.StatusCode} {res.ReasonPhrase}";
+            return View(model);
+        }
+
+        TempData["Success"] = "Sınıf eklendi.";
+        return RedirectToAction(nameof(Index));
+    }
 
     public Task<IActionResult> Edit(int id) =>
         GetOne<ClassViewModel>($"{ResourcePath}/{id}");

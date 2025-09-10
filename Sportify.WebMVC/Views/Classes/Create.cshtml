@@ -1,12 +1,27 @@
 ﻿@model Sportify.WebMVC.Models.ClassViewModel
 
-<h2>Yeni Sınıf Oluştur</h2>
+@{
+    ViewData["Title"] = "Yeni Sınıf";
+}
+
+<h2>@ViewData["Title"]</h2>
+<hr />
 
 <form asp-action="Create" method="post">
-    <partial name="_ValidationScriptsPartial" />
-    <label asp-for="Name"></label>
-    <input asp-for="Name" />
-    <span asp-validation-for="Name" class="text-danger"></span>
-    <br />
-    <button type="submit">Kaydet</button>
+    @Html.AntiForgeryToken()
+
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label">Sınıf Adı</label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+
+    <button class="btn btn-primary">Kaydet</button>
+    <a asp-action="Index" class="btn btn-secondary">İptal</a>
 </form>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+ }

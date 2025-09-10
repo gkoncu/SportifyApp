@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Net.Http.Json; // <-- ÖNEMLİ
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 
@@ -8,28 +9,48 @@ namespace Sportify.WebMVC.Controllers;
 [Authorize(Roles = "admin")]
 public sealed class AnnouncementsController : BaseController
 {
+    private const string ResourcePath = "api/Announcement";
+    private const string ClassesPath = "api/Class";
+
     public AnnouncementsController(IHttpClientFactory httpClientFactory) : base(httpClientFactory) { }
 
-    public Task<IActionResult> Index() =>
-        GetList<AnnouncementViewModel>("api/Announcement");
+    public async Task<IActionResult> Index(int? classId)
+    {
+        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath) ?? new();
+        ViewBag.Classes = classes;
+        ViewBag.SelectedClassId = classId;
 
-    public Task<IActionResult> Details(int id) =>
-        GetOne<AnnouncementViewModel>($"api/Announcement/{id}");
+        var path = (classId is > 0) ? $"{ResourcePath}?classId={classId}" : ResourcePath;
+        var list = await Api.GetFromJsonAsync<List<AnnouncementViewModel>>(path) ?? new();
+        return View(list);
+    }
 
-    public IActionResult Create() => View(new AnnouncementViewModel { IsActive = true });
+    public async Task<IActionResult> Create()
+    {
+        ViewBag.Classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath) ?? new();
+        return View(new AnnouncementViewModel { Date = DateTime.UtcNow.Date, IsActive = true });
+    }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public Task<IActionResult> Create(AnnouncementViewModel model) =>
-        PostJson("api/Announcement", model, nameof(Index));
+        PostJson(ResourcePath, model, nameof(Index));
 
-    public Task<IActionResult> Edit(int id) =>
-        GetOne<AnnouncementViewModel>($"api/Announcement/{id}");
+    public async Task<IActionResult> Edit(int id)
+    {
+        ViewBag.Classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath) ?? new();
+        var item = await Api.GetFromJsonAsync<AnnouncementViewModel>($"{ResourcePath}/{id}");
+        if (item is null) return NotFound();
+        return View(item);
+    }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public Task<IActionResult> Edit(int id, AnnouncementViewModel model) =>
-        PutJson($"api/Announcement/{id}", model, nameof(Index));
+        PutJson($"{ResourcePath}/{id}", model, nameof(Index));
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public Task<IActionResult> Delete(int id) =>
-        DeleteItem($"api/Announcement/{id}", nameof(Index));
+        DeleteItem($"{ResourcePath}/{id}", nameof(Index));
 }

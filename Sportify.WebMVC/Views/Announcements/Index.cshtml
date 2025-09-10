@@ -1,7 +1,9 @@
 ﻿@model IEnumerable<Sportify.WebMVC.Models.AnnouncementViewModel>
-
 @{
     ViewData["Title"] = "Duyurular";
+    var classes = ViewBag.Classes as List<Sportify.WebMVC.Models.ClassViewModel>
+                  ?? new List<Sportify.WebMVC.Models.ClassViewModel>();
+    var selected = ViewBag.SelectedClassId as int?;
 }
 
 <h2>@ViewData["Title"]</h2>
@@ -10,37 +12,60 @@
     <a asp-action="Create" class="btn btn-success">Yeni Duyuru Ekle</a>
 </p>
 
-<table class="table table-striped">
-    <thead>
-        <tr>
-            <th>Başlık</th>
-            <th>İçerik</th>
-            <th>Tarih</th>
-            <th class="text-end">İşlemler</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model)
-        {
-            <tr>
-                <td>@item.Title</td>
-                <td>@item.Content</td>
-                <td>@item.Date.ToString("dd.MM.yyyy")</td>
-                <td class="text-end">
-                    <a asp-action="Edit"
-                       asp-route-id="@item.Id"
-                       class="btn btn-sm btn-primary">Düzenle</a>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <select name="classId" class="form-select">
+            <option value="">— Tümü (Genel + Sınıf) —</option>
+            @foreach (var c in classes)
+            {
+                if (selected.HasValue && selected.Value == c.Id)
+                {
+                    <option value="@c.Id" selected>@c.Name</option>
+                }
+                else
+                {
+                    <option value="@c.Id">@c.Name</option>
+                }
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button class="btn btn-outline-primary w-100">Filtrele</button>
+    </div>
+</form>
 
-                    <form asp-action="Delete"
-                          asp-route-id="@item.Id"
-                          method="post"
-                          class="d-inline"
-                          onsubmit="return confirm('Bu duyuruyu silmek istediğinize emin misiniz?');">
-                        @Html.AntiForgeryToken()
-                        <button type="submit" class="btn btn-sm btn-danger">Sil</button>
-                    </form>
-                </td>
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Başlık</th>
+                <th>İçerik</th>
+                <th>Tarih</th>
+                <th>Hedef</th>
+                <th class="text-end">İşlemler</th>
             </tr>
-        }
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.Title</td>
+                    <td>@item.Content</td>
+                    <td>@item.Date.ToString("dd.MM.yyyy")</td>
+                    <td>@(item.ClassId.HasValue ? (item.ClassName ?? ("Sınıf #" + item.ClassId)) : "Genel")</td>
+                    <td class="text-end">
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-primary">Düzenle</a>
+                        <form asp-action="Delete"
+                              asp-route-id="@item.Id"
+                              method="post"
+                              class="d-inline"
+                              onsubmit="return confirm('Bu duyuruyu silmek istediğinize emin misiniz?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-danger">Sil</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

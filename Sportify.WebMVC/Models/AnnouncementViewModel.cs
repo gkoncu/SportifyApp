@@ -10,5 +10,8 @@
         public bool IsActive { get; set; }
 
         public DateTime Date { get; set; }
+
+        public int? ClassId { get; set; }
+        public string? ClassName { get; set; }
     }
 }
