@@ -15,5 +15,7 @@ namespace Sportify.Domain.Entities
         public string Content { get; set; } = null!;
 
         public DateTime Date { get; set; }
+        public int? ClassId { get; set; }
+        public ClassEntity? Class { get; set; }
     }
 }
