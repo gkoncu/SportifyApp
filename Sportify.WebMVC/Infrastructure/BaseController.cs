@@ -8,14 +8,21 @@ namespace Sportify.WebMVC.Infrastructure;
 [Authorize]
 public abstract class BaseController : Controller
 {
-    private readonly IHttpClientFactory _httpClientFactory;
+    protected HttpClient Api { get; }
+    private readonly ILogger<BaseController>? _logger;
 
-    protected BaseController(IHttpClientFactory httpClientFactory)
+    protected BaseController(IHttpClientFactory httpClientFactory, ILogger<BaseController>? logger = null)
     {
-        _httpClientFactory = httpClientFactory;
-    }
+        _logger = logger;
 
-    protected HttpClient Api => _httpClientFactory.CreateClient("AuthorizedClient");
+        Api = httpClientFactory.CreateClient("Api");
+
+        if (Api.BaseAddress is null)
+        {
+            _logger?.LogError("Named HttpClient 'Api' BaseAddress is null. Check WebMVC/appsettings.json: ApiBaseUrl and Program.cs registration.");
+            throw new InvalidOperationException("HttpClient 'Api' BaseAddress is null. Verify ApiBaseUrl and AddHttpClient('Api', ...) configuration.");
+        }
+    }
 
     protected async Task<IActionResult> GetList<T>(string path)
     {
@@ -26,7 +33,13 @@ public abstract class BaseController : Controller
         }
         catch (HttpRequestException ex)
         {
+            _logger?.LogError(ex, "API request failed at {Path}", path);
             return Problem($"API bağlantı hatası: {ex.Message}");
+        }
+        catch (TaskCanceledException ex)
+        {
+            _logger?.LogError(ex, "API request timed out at {Path}", path);
+            return Problem("API isteği zaman aşımına uğradı.");
         }
     }
 
@@ -35,21 +48,34 @@ public abstract class BaseController : Controller
         try
         {
             var res = await Api.GetAsync(path);
-            if (res.StatusCode == HttpStatusCode.NotFound) return NotFound();
+            if (res.StatusCode == HttpStatusCode.NotFound)
+                return NotFound();
+
             res.EnsureSuccessStatusCode();
+
             var data = await res.Content.ReadFromJsonAsync<T>();
-            if (data is null) return NotFound();
+            if (data is null)
+                return NotFound();
+
             return View(data);
         }
         catch (HttpRequestException ex)
         {
+            _logger?.LogError(ex, "API request failed at {Path}", path);
             return Problem($"API hatası: {ex.Message}");
+        }
+        catch (TaskCanceledException ex)
+        {
+            _logger?.LogError(ex, "API request timed out at {Path}", path);
+            return Problem("API isteği zaman aşımına uğradı.");
         }
     }
 
     protected async Task<IActionResult> PostJson<TModel>(string path, TModel model, string successRedirectAction)
     {
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid)
+            return View(model);
+
         try
         {
             var res = await Api.PostAsJsonAsync(path, model);
@@ -58,19 +84,29 @@ public abstract class BaseController : Controller
                 ModelState.AddModelError("", $"API hata: {(int)res.StatusCode} {res.ReasonPhrase}");
                 return View(model);
             }
+
             TempData["Success"] = "Kayıt oluşturuldu.";
             return RedirectToAction(successRedirectAction);
         }
         catch (HttpRequestException ex)
         {
+            _logger?.LogError(ex, "API request failed at {Path}", path);
             ModelState.AddModelError("", $"API bağlantı hatası: {ex.Message}");
+            return View(model);
+        }
+        catch (TaskCanceledException ex)
+        {
+            _logger?.LogError(ex, "API request timed out at {Path}", path);
+            ModelState.AddModelError("", "API isteği zaman aşımına uğradı.");
             return View(model);
         }
     }
 
     protected async Task<IActionResult> PutJson<TModel>(string path, TModel model, string successRedirectAction)
     {
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid)
+            return View(model);
+
         try
         {
             var res = await Api.PutAsJsonAsync(path, model);
@@ -79,12 +115,20 @@ public abstract class BaseController : Controller
                 ModelState.AddModelError("", $"API hata: {(int)res.StatusCode} {res.ReasonPhrase}");
                 return View(model);
             }
+
             TempData["Success"] = "Kayıt güncellendi.";
             return RedirectToAction(successRedirectAction);
         }
         catch (HttpRequestException ex)
         {
+            _logger?.LogError(ex, "API request failed at {Path}", path);
             ModelState.AddModelError("", $"API bağlantı hatası: {ex.Message}");
+            return View(model);
+        }
+        catch (TaskCanceledException ex)
+        {
+            _logger?.LogError(ex, "API request timed out at {Path}", path);
+            ModelState.AddModelError("", "API isteği zaman aşımına uğradı.");
             return View(model);
         }
     }
@@ -101,8 +145,15 @@ public abstract class BaseController : Controller
         }
         catch (HttpRequestException ex)
         {
+            _logger?.LogError(ex, "API request failed at {Path}", path);
             TempData["Error"] = $"API bağlantı hatası: {ex.Message}";
         }
+        catch (TaskCanceledException ex)
+        {
+            _logger?.LogError(ex, "API request timed out at {Path}", path);
+            TempData["Error"] = "API isteği zaman aşımına uğradı.";
+        }
+
         return RedirectToAction(successRedirectAction);
     }
 }
