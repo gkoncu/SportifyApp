@@ -1,57 +1,88 @@
+﻿using System;
+using System.Net.Http;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Sportify.WebMVC.Middleware;
-using Sportify.WebMVC.Services;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Serilog;
+using Sportify.WebMVC.Services; // AuthHeaderHandler burada olmalı
 
 var builder = WebApplication.CreateBuilder(args);
 
+// -------------------- Serilog --------------------
+Log.Logger = new LoggerConfiguration()
+    .ReadFrom.Configuration(builder.Configuration) // appsettings(.*).json içindeki "Serilog" bölümünü okur
+    .CreateLogger();
+builder.Host.UseSerilog();
+
+// -------------------- Services --------------------
+builder.Services.AddProblemDetails();
+
+// MVC + FluentValidation (projede validator'lar varsa otomatik yükler)
 builder.Services.AddControllersWithViews();
 
-builder.Services.AddFluentValidationAutoValidation()
-    .AddFluentValidationClientsideAdapters()
-    .AddValidatorsFromAssemblyContaining<Program>();
+builder.Services
+    .AddFluentValidationAutoValidation()
+    .AddFluentValidationClientsideAdapters();
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
 builder.Services.AddHttpContextAccessor();
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
+// Cookie Authentication (JWT'yi cookie'de taşıyan yaklaşım için)
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(o =>
     {
-        options.LoginPath = "/Account/Login";
-        options.AccessDeniedPath = "/Account/Login";
-        options.Cookie.Name = "SportifyAdminAuth";
-        options.Cookie.HttpOnly = true;
-        options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        o.Cookie.Name = "sportify_auth";
+        o.Cookie.HttpOnly = true;
+        o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        o.Cookie.SameSite = SameSiteMode.Lax;          // Dış yönlendirme akışlarına göre Lax/Strict seçebilirsin
+        o.SlidingExpiration = true;
+        o.ExpireTimeSpan = TimeSpan.FromMinutes(60);   // API JWT süresi ile uyumlu tut
+        o.LoginPath = "/Account/Login";
+        o.LogoutPath = "/Account/Logout";
+        o.AccessDeniedPath = "/Account/AccessDenied";
     });
 
+// API HttpClient (+ Authorization header için handler)
 builder.Services.AddTransient<AuthHeaderHandler>();
 
-builder.Services.AddHttpClient("AuthorizedClient", (sp, client) =>
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"]; // appsettings.json -> "ApiBaseUrl": "https://localhost:7240/"
+if (string.IsNullOrWhiteSpace(apiBaseUrl))
 {
-    var cfg = sp.GetRequiredService<IConfiguration>();
-    var baseUrl = cfg["ApiBaseUrl"];
-    if (string.IsNullOrWhiteSpace(baseUrl))
-        throw new InvalidOperationException("ApiBaseUrl not set (appsettings.json).");
+    // Geliştirmede unutulursa makul bir varsayılan verelim
+    apiBaseUrl = "https://localhost:7240/";
+}
 
-    if (!baseUrl.EndsWith("/")) baseUrl += "/";
-
-    client.BaseAddress = new Uri(baseUrl);
+builder.Services.AddHttpClient("Api", client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(100);
+    client.DefaultRequestHeaders.ConnectionClose = false;
 })
 .AddHttpMessageHandler<AuthHeaderHandler>();
 
 var app = builder.Build();
 
-if (!app.Environment.IsDevelopment())
+// -------------------- Pipeline --------------------
+// Global exception → RFC7807 ProblemDetails
+// NOT: Önceden bir custom ExceptionHandlingMiddleware kullanıyorsan kaldır.
+app.UseExceptionHandler();
+
+app.UseSerilogRequestLogging(opts =>
 {
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
-}
+    opts.EnrichDiagnosticContext = (diagCtx, httpCtx) =>
+    {
+        diagCtx.Set("UserName", httpCtx.User?.Identity?.Name ?? "anonymous");
+        diagCtx.Set("ClientIP", httpCtx.Connection.RemoteIpAddress?.ToString());
+        diagCtx.Set("Path", httpCtx.Request.Path);
+    };
+});
 
 app.UseHttpsRedirection();
-
-app.UseMiddleware<ExceptionHandlingMiddleware>();
-
 app.UseStaticFiles();
 
 app.UseRouting();

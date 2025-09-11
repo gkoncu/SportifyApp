@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Serilog;
 using Sportify.Api.Data;
 using Sportify.Api.Identity;
 using Sportify.Application.Services.Common;
@@ -12,13 +13,18 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// -------------------- Serilog --------------------
+Log.Logger = new LoggerConfiguration()
+    .ReadFrom.Configuration(builder.Configuration) // appsettings(.*).json içindeki "Serilog" bölümünü okur
+    .CreateLogger();
+builder.Host.UseSerilog();
 
+// -------------------- Services --------------------
+builder.Services.AddProblemDetails();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization();
-
-
 
 builder.Services.AddSwaggerGen(options =>
 {
@@ -46,14 +52,14 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-
-
+// -------------------- DbContexts --------------------
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddDbContext<IdentityDb>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// -------------------- Identity --------------------
 builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
 {
     options.Password.RequireDigit = false;
@@ -65,8 +71,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
 .AddEntityFrameworkStores<IdentityDb>()
 .AddDefaultTokenProviders();
 
-
-
+// -------------------- Authentication (JWT) --------------------
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var key = Encoding.UTF8.GetBytes(jwtSettings["Key"]!);
 
@@ -77,6 +82,9 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
+    options.RequireHttpsMetadata = true;
+    options.SaveToken = true;
+
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
@@ -89,24 +97,56 @@ builder.Services.AddAuthentication(options =>
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(key),
 
-        RoleClaimType = ClaimTypes.Role
+        RoleClaimType = ClaimTypes.Role,
+        ClockSkew = TimeSpan.FromMinutes(2)
     };
 });
 
+// -------------------- Uygulama Servisleri --------------------
 builder.Services.AddScoped(typeof(ICrudService<>), typeof(CrudService<>));
+
+// (İsteğe bağlı) CORS ihtiyacın varsa açabilirsin:
+// builder.Services.AddCors(opt =>
+// {
+//     opt.AddPolicy("Default", policy =>
+//     {
+//         policy
+//             .AllowAnyHeader()
+//             .AllowAnyMethod()
+//             .AllowCredentials()
+//             .WithOrigins("https://localhost:7160", "https://localhost:5001");
+//     });
+// });
 
 var app = builder.Build();
 
-
-
+// -------------------- Pipeline --------------------
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
+// Global exception → RFC 7807 ProblemDetails
+app.UseExceptionHandler();
+
+// Serilog request logging (istek/yanıt özetleri)
+app.UseSerilogRequestLogging(opts =>
+{
+    opts.EnrichDiagnosticContext = (diagCtx, httpCtx) =>
+    {
+        diagCtx.Set("UserName", httpCtx.User?.Identity?.Name ?? "anonymous");
+        diagCtx.Set("ClientIP", httpCtx.Connection.RemoteIpAddress?.ToString());
+        diagCtx.Set("Path", httpCtx.Request.Path);
+    };
+});
+
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+
+// Eğer yukarıda CORS açtıysan burada etkinleştir:
+// app.UseCors("Default");
+
+app.UseStaticFiles(); // API tarafında gerçekten gerekiyorsa bırak, yoksa kaldırılabilir.
 
 app.UseRouting();
 app.UseAuthentication();
@@ -114,8 +154,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-
-
+// -------------------- Seed (roller + admin) --------------------
 using (var scope = app.Services.CreateScope())
 {
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
