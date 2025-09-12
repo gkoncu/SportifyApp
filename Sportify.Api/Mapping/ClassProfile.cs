@@ -1,7 +1,6 @@
 ﻿using AutoMapper;
 using Sportify.Api.DTOs.Class;
 using Sportify.Domain.Entities;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Sportify.Api.Mapping;
 
@@ -16,7 +15,10 @@ public sealed class ClassProfile : Profile
         CreateMap<ClassEntity, ClassDetailDto>();
 
         // DTO -> Entity (Write)
-        CreateMap<ClassCreateDto, ClassEntity>();
-        CreateMap<ClassUpdateDto, ClassEntity>();
+        CreateMap<ClassCreateDto, ClassEntity>(MemberList.None)
+            .ForMember(d => d.Id, o => o.Ignore());
+
+        CreateMap<ClassUpdateDto, ClassEntity>(MemberList.None)
+            .ForMember(d => d.Id, o => o.Ignore());
     }
 }

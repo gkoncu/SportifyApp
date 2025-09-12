@@ -1,6 +1,38 @@
 ﻿namespace Sportify.Api.DTOs.Announcement;
 
-public sealed record AnnouncementListDto(int Id, string Title, bool IsActive, int? ClassId, DateTime CreatedAt);
-public sealed record AnnouncementDetailDto(int Id, string Title, string Content, bool IsActive, int? ClassId, DateTime CreatedAt);
-public sealed record AnnouncementCreateDto(string Title, string Content, bool IsActive, int? ClassId);
-public sealed record AnnouncementUpdateDto(int Id, string Title, string Content, bool IsActive, int? ClassId);
+public sealed class AnnouncementListDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public bool IsActive { get; set; }
+    public int? ClassId { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class AnnouncementDetailDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public string Content { get; set; } = "";
+    public bool IsActive { get; set; }
+    public int? ClassId { get; set; }
+    public DateTime CreatedAt { get; set; }  
+}
+
+
+public sealed class AnnouncementCreateDto
+{
+    public string Title { get; set; } = "";
+    public string Content { get; set; } = "";
+    public bool IsActive { get; set; }
+    public int? ClassId { get; set; }
+}
+
+public sealed class AnnouncementUpdateDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public string Content { get; set; } = "";
+    public bool IsActive { get; set; }
+    public int? ClassId { get; set; }
+}

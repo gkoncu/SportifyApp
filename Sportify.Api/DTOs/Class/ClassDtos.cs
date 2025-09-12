@@ -1,6 +1,29 @@
 ﻿namespace Sportify.Api.DTOs.Class;
 
-public sealed record ClassListDto(int Id, string Name, int StudentCount);
-public sealed record ClassDetailDto(int Id, string Name, int CoachId, DateTime CreatedAt);
-public sealed record ClassCreateDto(string Name, int CoachId);
-public sealed record ClassUpdateDto(int Id, string Name, int CoachId);
+public sealed class ClassListDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int StudentCount { get; set; }
+}
+
+public sealed class ClassDetailDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public Guid? CoachId { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class ClassCreateDto
+{
+    public string Name { get; set; } = "";
+    public Guid? CoachId { get; set; }
+}
+
+public sealed class ClassUpdateDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public Guid? CoachId { get; set; }
+}

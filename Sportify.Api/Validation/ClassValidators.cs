@@ -8,7 +8,7 @@ public sealed class ClassCreateDtoValidator : AbstractValidator<ClassCreateDto>
     public ClassCreateDtoValidator()
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.CoachId).GreaterThan(0);
+        RuleFor(x => x.CoachId).NotEmpty();
     }
 }
 
@@ -18,6 +18,6 @@ public sealed class ClassUpdateDtoValidator : AbstractValidator<ClassUpdateDto>
     {
         RuleFor(x => x.Id).GreaterThan(0);
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.CoachId).GreaterThan(0);
+        RuleFor(x => x.CoachId).NotEmpty();
     }
 }

@@ -9,11 +9,19 @@ public sealed class AnnouncementProfile : Profile
     public AnnouncementProfile()
     {
         // Entity -> DTO (Read)
-        CreateMap<Announcement, AnnouncementListDto>();
-        CreateMap<Announcement, AnnouncementDetailDto>();
+        CreateMap<Announcement, AnnouncementListDto>()
+            .ForMember(d => d.CreatedAt, o => o.MapFrom(s => s.Date));
+
+        CreateMap<Announcement, AnnouncementDetailDto>()
+            .ForMember(d => d.CreatedAt, o => o.MapFrom(s => s.Date));
 
         // DTO -> Entity (Write)
-        CreateMap<AnnouncementCreateDto, Announcement>();
-        CreateMap<AnnouncementUpdateDto, Announcement>();
+        CreateMap<AnnouncementCreateDto, Announcement>(MemberList.None)
+            .ForMember(d => d.Id, o => o.Ignore())
+            .ForMember(d => d.Date, o => o.MapFrom(_ => DateTime.UtcNow));
+
+        CreateMap<AnnouncementUpdateDto, Announcement>(MemberList.None)
+            .ForMember(d => d.Id, o => o.Ignore())
+            .ForMember(d => d.Date, o => o.Ignore());
     }
 }
