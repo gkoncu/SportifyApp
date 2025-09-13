@@ -15,6 +15,12 @@ using AutoMapper;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// -------------------- Trailing Slash Guard --------------------
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"];
+if (string.IsNullOrWhiteSpace(apiBaseUrl)) apiBaseUrl = "https://localhost:7240/";
+if (!apiBaseUrl.EndsWith("/")) apiBaseUrl += "/";
+
+
 // -------------------- Serilog --------------------
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
@@ -132,6 +138,7 @@ builder.Services.AddScoped(typeof(ICrudService<>), typeof(CrudService<>));
 //             .WithOrigins("https://localhost:7160", "https://localhost:5001");
 //     });
 // });
+
 
 var app = builder.Build();
 
