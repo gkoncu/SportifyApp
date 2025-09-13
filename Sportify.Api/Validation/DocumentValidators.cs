@@ -7,12 +7,10 @@ public sealed class DocumentCreateDtoValidator : AbstractValidator<DocumentCreat
 {
     public DocumentCreateDtoValidator()
     {
-        RuleFor(x => x.FileName).NotEmpty().MaximumLength(260);
-        RuleFor(x => x.ContentType).NotEmpty().MaximumLength(120);
-        RuleFor(x => x.Size).GreaterThan(0);
-        RuleFor(x => x.UserId).GreaterThan(0).When(x => x.UserId.HasValue);
-        RuleFor(x => x.ClassId).GreaterThan(0).When(x => x.ClassId.HasValue);
-        RuleFor(x => x.Note).MaximumLength(1000).When(x => x.Note != null);
+        RuleFor(x => x.UserId).GreaterThan(0);
+        RuleFor(x => x.FileName).NotEmpty();
+        RuleFor(x => x.FilePath).NotEmpty();
+        RuleFor(x => x.FileType).NotEmpty().MaximumLength(50);
     }
 }
 
@@ -20,12 +18,9 @@ public sealed class DocumentUpdateDtoValidator : AbstractValidator<DocumentUpdat
 {
     public DocumentUpdateDtoValidator()
     {
-        RuleFor(x => x.Id).GreaterThan(0);
-        RuleFor(x => x.FileName).NotEmpty().MaximumLength(260);
-        RuleFor(x => x.ContentType).NotEmpty().MaximumLength(120);
-        RuleFor(x => x.Size).GreaterThan(0);
-        RuleFor(x => x.UserId).GreaterThan(0).When(x => x.UserId.HasValue);
-        RuleFor(x => x.ClassId).GreaterThan(0).When(x => x.ClassId.HasValue);
-        RuleFor(x => x.Note).MaximumLength(1000).When(x => x.Note != null);
+        RuleFor(x => x.UserId).GreaterThan(0);
+        RuleFor(x => x.FileName).NotEmpty();
+        RuleFor(x => x.FilePath).NotEmpty();
+        RuleFor(x => x.FileType).NotEmpty().MaximumLength(50);
     }
 }

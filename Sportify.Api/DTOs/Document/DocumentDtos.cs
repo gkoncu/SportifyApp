@@ -3,44 +3,36 @@
 public sealed class DocumentListDto
 {
     public int Id { get; set; }
+    public int UserId { get; set; }
     public string FileName { get; set; } = "";
-    public string ContentType { get; set; } = "";
-    public long Size { get; set; }
-    public int? UserId { get; set; }
-    public int? ClassId { get; set; }
-    public DateTime UploadedAt { get; set; }
+    public string FilePath { get; set; } = "";
+    public string FileType { get; set; } = "";
+    public DateTime UploadDate { get; set; }
 }
 
 public sealed class DocumentDetailDto
 {
     public int Id { get; set; }
+    public int UserId { get; set; }
     public string FileName { get; set; } = "";
-    public string ContentType { get; set; } = "";
-    public long Size { get; set; }
-    public string? Url { get; set; }        // depolama linki
-    public int? UserId { get; set; }
-    public int? ClassId { get; set; }
-    public DateTime UploadedAt { get; set; }
-    public string? Note { get; set; }
+    public string FilePath { get; set; } = "";
+    public string FileType { get; set; } = "";
+    public DateTime UploadDate { get; set; }
 }
 
 public sealed class DocumentCreateDto
 {
+    public int UserId { get; set; }
     public string FileName { get; set; } = "";
-    public string ContentType { get; set; } = "";
-    public long Size { get; set; }
-    public int? UserId { get; set; }
-    public int? ClassId { get; set; }
-    public string? Note { get; set; }
+    public string FilePath { get; set; } = "";
+    public string FileType { get; set; } = "";
 }
 
 public sealed class DocumentUpdateDto
 {
     public int Id { get; set; }
+    public int UserId { get; set; }
     public string FileName { get; set; } = "";
-    public string ContentType { get; set; } = "";
-    public long Size { get; set; }
-    public int? UserId { get; set; }
-    public int? ClassId { get; set; }
-    public string? Note { get; set; }
+    public string FilePath { get; set; } = "";
+    public string FileType { get; set; } = "";
 }
