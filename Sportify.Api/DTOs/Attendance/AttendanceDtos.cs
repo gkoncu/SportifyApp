@@ -1,6 +1,39 @@
 ﻿namespace Sportify.Api.DTOs.Attendance;
 
-public sealed record AttendanceListDto(int Id, int UserId, int ClassId, DateTime Date, bool Present);
-public sealed record AttendanceDetailDto(int Id, int UserId, int ClassId, DateTime Date, bool Present, string? Note);
-public sealed record AttendanceCreateDto(int UserId, int ClassId, DateTime Date, bool Present, string? Note);
-public sealed record AttendanceUpdateDto(int Id, int UserId, int ClassId, DateTime Date, bool Present, string? Note);
+public sealed class AttendanceListDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public int ClassId { get; set; }
+    public DateTime Date { get; set; }
+    public bool Present { get; set; }
+}
+
+public sealed class AttendanceDetailDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public int ClassId { get; set; }
+    public DateTime Date { get; set; }
+    public bool Present { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class AttendanceCreateDto
+{
+    public int UserId { get; set; }
+    public int ClassId { get; set; }
+    public DateTime Date { get; set; }
+    public bool Present { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class AttendanceUpdateDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public int ClassId { get; set; }
+    public DateTime Date { get; set; }
+    public bool Present { get; set; }
+    public string? Note { get; set; }
+}
