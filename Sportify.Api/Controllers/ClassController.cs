@@ -1,126 +1,91 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using AutoMapper;
+using AutoMapper.QueryableExtensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Sportify.Domain.Entities;
-using Sportify.Application.Services.Common;
-using Sportify.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
+using Sportify.Api.DTOs.Class;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = RoleNames.Admin)]
-public class ClassController(ICrudService<ClassEntity> service, AppDbContext _dbContext) : ControllerBase
+public sealed class ClassController : ControllerBase
 {
+    private readonly AppDbContext _db;
+    private readonly IMapper _mapper;
+
+    public ClassController(AppDbContext db, IMapper mapper)
+    {
+        _db = db;
+        _mapper = mapper;
+    }
+
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<ActionResult<IEnumerable<ClassListDto>>> GetAll(CancellationToken ct)
     {
-        var classes = await _dbContext.Classes
-            .Include(c => c.Students)
-            .OrderByDescending(c => c.CreatedAt)
-            .Select(c => new
-            {
-                c.Id,
-                c.Name,
-                c.CreatedAt,
-                StudentCount = c.Students.Count,
-                Students = c.Students.Select(s => new
-                {
-                    s.Id,
-                    s.StudentName,
-                    s.Username
-                })
-            })
-            .ToListAsync();
+        var list = await _db.Classes
+            .AsNoTracking()
+            .ProjectTo<ClassListDto>(_mapper.ConfigurationProvider)
+            .ToListAsync(ct);
 
-        return Ok(classes);
+        return Ok(list);
     }
 
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int id)
+    // GET api/Class/5
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<ClassDetailDto>> GetById(int id, CancellationToken ct)
     {
-        var classDetail = await _dbContext.Classes
-            .Include(c => c.Students)
+        var dto = await _db.Classes
+            .AsNoTracking()
             .Where(c => c.Id == id)
-            .Select(c => new
-            {
-                c.Id,
-                c.Name,
-                c.CreatedAt,
-                StudentCount = c.Students.Count,
-                Students = c.Students.Select(s => new
-                {
-                    s.Id,
-                    s.StudentName,
-                    s.Username
-                })
-            })
-            .FirstOrDefaultAsync();
+            .ProjectTo<ClassDetailDto>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync(ct);
 
-        if (classDetail is null)
-            return NotFound();
-
-        return Ok(classDetail);
+        if (dto is null) return NotFound();
+        return Ok(dto);
     }
 
+    // POST api/Class
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] ClassEntity entity)
+    public async Task<ActionResult<ClassDetailDto>> Create([FromBody] ClassCreateDto input, CancellationToken ct)
     {
-        entity.CreatedAt = DateTime.UtcNow;
-        var result = await service.CreateAsync(entity);
-        return Ok(result);
+        var entity = _mapper.Map<Domain.Entities.ClassEntity>(input);
+
+        _db.Classes.Add(entity);
+        await _db.SaveChangesAsync(ct);
+
+        var dto = _mapper.Map<ClassDetailDto>(entity);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
     }
 
-    [HttpPut("{id}")]
-    public async Task<IActionResult> Update(int id, [FromBody] ClassEntity entity)
+    // PUT api/Class/5
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] ClassUpdateDto input, CancellationToken ct)
     {
-        var result = await service.UpdateAsync(id, entity);
-        return result is null ? NotFound() : Ok(result);
+        if (id != input.Id) return BadRequest();
+
+        var entity = await _db.Classes.FindAsync([id], ct);
+        if (entity is null) return NotFound();
+
+        _mapper.Map(input, entity);
+        await _db.SaveChangesAsync(ct);
+
+        return NoContent();
     }
 
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete(int id)
+    // DELETE api/Class/5
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var result = await service.DeleteAsync(id);
-        return result ? Ok() : NotFound();
+        var entity = await _db.Classes.FindAsync([id], ct);
+        if (entity is null) return NotFound();
+
+        _db.Classes.Remove(entity);
+        await _db.SaveChangesAsync(ct);
+
+        return NoContent();
     }
-
-    [HttpGet("{id}/students")]
-    public async Task<IActionResult> GetAssignedStudents(int id)
-    {
-        var students = await _dbContext.Users
-            .Where(u => u.ClassId == id && u.Role == RoleNames.Student)
-            .Select(u => new
-            {
-                u.Id,
-                u.Username,
-                FullName = u.StudentName ?? "(İsim yok)"
-            })
-            .ToListAsync();
-
-        return Ok(students);
-    }
-
-    [HttpPost("{id}/assign-students")]
-    public async Task<IActionResult> AssignStudentsToClass(int id, [FromBody] List<int> studentIds)
-    {
-        var students = await _dbContext.Users
-            .Where(u => studentIds.Contains(u.Id) && u.Role == RoleNames.Student)
-            .ToListAsync();
-
-        foreach (var student in students)
-        {
-            student.ClassId = id;
-        }
-
-        await _dbContext.SaveChangesAsync();
-
-        return Ok(new
-        {
-            message = "Öğrenciler başarıyla sınıfa atandı.",
-            count = students.Count
-        });
-    }
-
 }

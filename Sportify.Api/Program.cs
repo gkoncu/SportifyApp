@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using FluentValidation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -10,12 +11,19 @@ using Sportify.Application.Services.Common;
 using Sportify.Infrastructure.Persistence;
 using System.Security.Claims;
 using System.Text;
+using AutoMapper;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// -------------------- Trailing Slash Guard --------------------
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"];
+if (string.IsNullOrWhiteSpace(apiBaseUrl)) apiBaseUrl = "https://localhost:7240/";
+if (!apiBaseUrl.EndsWith("/")) apiBaseUrl += "/";
+
+
 // -------------------- Serilog --------------------
 Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(builder.Configuration) // appsettings(.*).json içindeki "Serilog" bölümünü okur
+    .ReadFrom.Configuration(builder.Configuration)
     .CreateLogger();
 builder.Host.UseSerilog();
 
@@ -26,6 +34,19 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization();
 
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+
+// -------------------- AutoMapper --------------------
+builder.Services.AddSingleton<IMapper>(_ =>
+{
+    var config = new MapperConfiguration(cfg =>
+    {
+        cfg.AddMaps(typeof(Program).Assembly);
+    });
+    return config.CreateMapper();
+});
+
+// -------------------- Swagger --------------------
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "Sportify API", Version = "v1" });
@@ -105,7 +126,7 @@ builder.Services.AddAuthentication(options =>
 // -------------------- Uygulama Servisleri --------------------
 builder.Services.AddScoped(typeof(ICrudService<>), typeof(CrudService<>));
 
-// (İsteğe bağlı) CORS ihtiyacın varsa açabilirsin:
+// CORS
 // builder.Services.AddCors(opt =>
 // {
 //     opt.AddPolicy("Default", policy =>
@@ -118,6 +139,7 @@ builder.Services.AddScoped(typeof(ICrudService<>), typeof(CrudService<>));
 //     });
 // });
 
+
 var app = builder.Build();
 
 // -------------------- Pipeline --------------------
@@ -125,12 +147,13 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+
+    // AutoMapper konfigurasyonunu doğrulama
+    app.Services.GetRequiredService<IMapper>()
+        .ConfigurationProvider.AssertConfigurationIsValid();
 }
 
-// Global exception → RFC 7807 ProblemDetails
-app.UseExceptionHandler();
-
-// Serilog request logging (istek/yanıt özetleri)
+app.UseExceptionHandler(); // RFC 7807 ProblemDetails
 app.UseSerilogRequestLogging(opts =>
 {
     opts.EnrichDiagnosticContext = (diagCtx, httpCtx) =>
@@ -143,10 +166,9 @@ app.UseSerilogRequestLogging(opts =>
 
 app.UseHttpsRedirection();
 
-// Eğer yukarıda CORS açtıysan burada etkinleştir:
-// app.UseCors("Default");
+// app.UseCors("Default"); // CORS için
 
-app.UseStaticFiles(); // API tarafında gerçekten gerekiyorsa bırak, yoksa kaldırılabilir.
+app.UseStaticFiles();
 
 app.UseRouting();
 app.UseAuthentication();

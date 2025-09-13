@@ -1,123 +1,92 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using AutoMapper;
+using AutoMapper.QueryableExtensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Sportify.Api.DTOs.Announcement;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Shared.Constants;
-using Sportify.Domain.Entities;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = RoleNames.Admin)]
-public class AnnouncementController(AppDbContext db) : ControllerBase
+[Authorize]
+public sealed class AnnouncementController : ControllerBase
 {
-    public sealed class AnnouncementListItemDto
+    private readonly AppDbContext _db;
+    private readonly IMapper _mapper;
+
+    public AnnouncementController(AppDbContext db, IMapper mapper)
     {
-        public int Id { get; set; }
-        public string Title { get; set; } = "";
-        public string Content { get; set; } = "";
-        public DateTime Date { get; set; }
-        public bool IsActive { get; set; }
-        public int? ClassId { get; set; }
-        public string? ClassName { get; set; }
+        _db = db;
+        _mapper = mapper;
     }
 
-    public sealed class AnnouncementUpsertDto
-    {
-        public string Title { get; set; } = "";
-        public string Content { get; set; } = "";
-        public DateTime Date { get; set; }
-        public bool IsActive { get; set; }
-        public int? ClassId { get; set; }
-    }
-
+    // GET api/Announcement
     [HttpGet]
-    public async Task<IActionResult> Get([FromQuery] int? classId)
+    public async Task<ActionResult<IEnumerable<AnnouncementListDto>>> GetAll(CancellationToken ct)
     {
-        var q = db.Announcements
-                  .Include(a => a.Class)
-                  .AsQueryable();
-
-        if (classId.HasValue)
-            q = q.Where(a => a.ClassId == classId.Value);
-
-        var list = await q.OrderByDescending(a => a.Date)
-                          .Select(a => new AnnouncementListItemDto
-                          {
-                              Id = a.Id,
-                              Title = a.Title,
-                              Content = a.Content,
-                              Date = a.Date,
-                              IsActive = a.IsActive,
-                              ClassId = a.ClassId,
-                              ClassName = a.Class != null ? a.Class.Name : null
-                          })
-                          .ToListAsync();
+        var list = await _db.Announcements
+            .AsNoTracking()
+            .OrderByDescending(a => a.Id)
+            .ProjectTo<AnnouncementListDto>(_mapper.ConfigurationProvider)
+            .ToListAsync(ct);
 
         return Ok(list);
     }
 
+    // GET api/Announcement/5
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetOne(int id)
+    public async Task<ActionResult<AnnouncementDetailDto>> GetById(int id, CancellationToken ct)
     {
-        var a = await db.Announcements.Include(x => x.Class).FirstOrDefaultAsync(x => x.Id == id);
-        if (a == null) return NotFound();
+        var dto = await _db.Announcements
+            .AsNoTracking()
+            .Where(a => a.Id == id)
+            .ProjectTo<AnnouncementDetailDto>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync(ct);
 
-        return Ok(new AnnouncementListItemDto
-        {
-            Id = a.Id,
-            Title = a.Title,
-            Content = a.Content,
-            Date = a.Date,
-            IsActive = a.IsActive,
-            ClassId = a.ClassId,
-            ClassName = a.Class?.Name
-        });
+        if (dto is null) return NotFound();
+        return Ok(dto);
     }
 
+    // POST api/Announcement
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] AnnouncementUpsertDto dto)
+    public async Task<ActionResult<AnnouncementDetailDto>> Create([FromBody] AnnouncementCreateDto input, CancellationToken ct)
     {
-        var e = new Announcement
-        {
-            Title = dto.Title,
-            Content = dto.Content,
-            Date = dto.Date,
-            IsActive = dto.IsActive,
-            ClassId = dto.ClassId
-        };
+        var entity = _mapper.Map<Domain.Entities.Announcement>(input);
 
-        db.Announcements.Add(e);
-        await db.SaveChangesAsync();
+        _db.Announcements.Add(entity);
+        await _db.SaveChangesAsync(ct);
 
-        return CreatedAtAction(nameof(GetOne), new { id = e.Id }, new { id = e.Id });
+        var dto = _mapper.Map<AnnouncementDetailDto>(entity);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
     }
 
+    // PUT api/Announcement/5
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] AnnouncementUpsertDto dto)
+    public async Task<IActionResult> Update(int id, [FromBody] AnnouncementUpdateDto input, CancellationToken ct)
     {
-        var e = await db.Announcements.FindAsync(id);
-        if (e == null) return NotFound();
+        if (id != input.Id) return BadRequest();
 
-        e.Title = dto.Title;
-        e.Content = dto.Content;
-        e.Date = dto.Date;
-        e.IsActive = dto.IsActive;
-        e.ClassId = dto.ClassId;
+        var entity = await _db.Announcements.FindAsync([id], ct);
+        if (entity is null) return NotFound();
 
-        await db.SaveChangesAsync();
+        _mapper.Map(input, entity);
+        await _db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
+    // DELETE api/Announcement/5
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var e = await db.Announcements.FindAsync(id);
-        if (e == null) return NotFound();
+        var entity = await _db.Announcements.FindAsync([id], ct);
+        if (entity is null) return NotFound();
 
-        db.Announcements.Remove(e);
-        await db.SaveChangesAsync();
+        _db.Announcements.Remove(entity);
+        await _db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 }
