@@ -1,106 +1,77 @@
-﻿using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
+﻿using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Sportify.Api.DTOs;
-using Sportify.Domain.Entities;
+using Sportify.Api.DTOs.Nutrition;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = RoleNames.Admin)]
-public class NutritionPlanController : ControllerBase
+[Authorize]
+public sealed class NutritionPlanController : ControllerBase
 {
     private readonly AppDbContext _db;
-    private readonly IWebHostEnvironment _env;
-
-    public NutritionPlanController(AppDbContext db, IWebHostEnvironment env)
-    {
-        _db = db;
-        _env = env;
-    }
+    private readonly IMapper _mapper;
+    public NutritionPlanController(AppDbContext db, IMapper mapper) { _db = db; _mapper = mapper; }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<ActionResult<IEnumerable<NutritionPlanListDto>>> GetAll(CancellationToken ct)
     {
         var list = await _db.NutritionPlans
+            .AsNoTracking()
             .OrderByDescending(x => x.UploadedAt)
-            .ToListAsync();
+            .ProjectTo<NutritionPlanListDto>(_mapper.ConfigurationProvider)
+            .ToListAsync(ct);
+
         return Ok(list);
     }
 
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int id)
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<NutritionPlanDetailDto>> GetById(int id, CancellationToken ct)
     {
-        var item = await _db.NutritionPlans.FindAsync(id);
-        return item is null ? NotFound() : Ok(item);
+        var dto = await _db.NutritionPlans
+            .AsNoTracking()
+            .Where(x => x.Id == id)
+            .ProjectTo<NutritionPlanDetailDto>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync(ct);
+
+        return dto is null ? NotFound() : Ok(dto);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromForm] NutritionPlanUploadDto dto)
+    public async Task<ActionResult<NutritionPlanDetailDto>> Create(NutritionPlanCreateDto input, CancellationToken ct)
     {
-        var uploadsRoot = Path.Combine(_env.WebRootPath, "uploads", "nutritionplans");
-        Directory.CreateDirectory(uploadsRoot);
+        var entity = _mapper.Map<Domain.Entities.NutritionPlan>(input);
+        _db.NutritionPlans.Add(entity);
+        await _db.SaveChangesAsync(ct);
 
-        var uniqueName = $"{Guid.NewGuid()}{Path.GetExtension(dto.PdfFile.FileName)}";
-        var fullPath = Path.Combine(uploadsRoot, uniqueName);
-        using var fs = System.IO.File.Create(fullPath);
-        await dto.PdfFile.CopyToAsync(fs);
-
-        var plan = new NutritionPlan
-        {
-            Team = dto.Team,
-            FilePath = $"uploads/nutritionplans/{uniqueName}",
-            StartDate = dto.StartDate,
-            EndDate = dto.EndDate,
-            UploadedAt = DateTime.UtcNow
-        };
-
-        _db.NutritionPlans.Add(plan);
-        await _db.SaveChangesAsync();
-
-        return CreatedAtAction(nameof(GetById), new { id = plan.Id }, plan);
+        var dto = _mapper.Map<NutritionPlanDetailDto>(entity);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
     }
 
-    [HttpPut("{id}")]
-    public async Task<IActionResult> Update(int id, [FromForm] NutritionPlanUploadDto dto)
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, NutritionPlanUpdateDto input, CancellationToken ct)
     {
-        var plan = await _db.NutritionPlans.FindAsync(id);
-        if (plan is null) return NotFound();
+        if (id != input.Id) return BadRequest();
+        var entity = await _db.NutritionPlans.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
 
-        var uploadsRoot = Path.Combine(_env.WebRootPath, "uploads", "nutritionplans");
-        Directory.CreateDirectory(uploadsRoot);
-
-        var uniqueName = $"{Guid.NewGuid()}{Path.GetExtension(dto.PdfFile.FileName)}";
-        var fullPath = Path.Combine(uploadsRoot, uniqueName);
-        using var fs = System.IO.File.Create(fullPath);
-        await dto.PdfFile.CopyToAsync(fs);
-
-        plan.Team = dto.Team;
-        plan.FilePath = $"uploads/nutritionplans/{uniqueName}";
-        plan.StartDate = dto.StartDate;
-        plan.EndDate = dto.EndDate;
-        plan.UploadedAt = DateTime.UtcNow;
-
-        await _db.SaveChangesAsync();
-        return Ok(plan);
+        _mapper.Map(input, entity);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete(int id)
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var plan = await _db.NutritionPlans.FindAsync(id);
-        if (plan is null) return NotFound();
+        var entity = await _db.NutritionPlans.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
 
-        _db.NutritionPlans.Remove(plan);
-        await _db.SaveChangesAsync();
+        _db.NutritionPlans.Remove(entity);
+        await _db.SaveChangesAsync(ct);
         return NoContent();
     }
 }
