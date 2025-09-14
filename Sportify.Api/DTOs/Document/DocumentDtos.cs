@@ -1,6 +1,38 @@
 ﻿namespace Sportify.Api.DTOs.Document;
 
-public sealed record DocumentListDto(int Id, string FileName, string ContentType, long Size, int? UserId, int? ClassId, DateTime UploadedAt);
-public sealed record DocumentDetailDto(int Id, string FileName, string ContentType, long Size, string? Url, int? UserId, int? ClassId, DateTime UploadedAt, string? Note);
-public sealed record DocumentCreateDto(string FileName, string ContentType, long Size, int? UserId, int? ClassId, string? Note);
-public sealed record DocumentUpdateDto(int Id, string FileName, string ContentType, long Size, int? UserId, int? ClassId, string? Note);
+public sealed class DocumentListDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string FileName { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public string FileType { get; set; } = "";
+    public DateTime UploadDate { get; set; }
+}
+
+public sealed class DocumentDetailDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string FileName { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public string FileType { get; set; } = "";
+    public DateTime UploadDate { get; set; }
+}
+
+public sealed class DocumentCreateDto
+{
+    public int UserId { get; set; }
+    public string FileName { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public string FileType { get; set; } = "";
+}
+
+public sealed class DocumentUpdateDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string FileName { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public string FileType { get; set; } = "";
+}

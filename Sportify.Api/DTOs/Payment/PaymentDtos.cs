@@ -1,6 +1,45 @@
 ﻿namespace Sportify.Api.DTOs.Payment;
 
-public sealed record PaymentListDto(int Id, int UserId, decimal Amount, string Currency, DateTime PaidAt, string Status);
-public sealed record PaymentDetailDto(int Id, int UserId, decimal Amount, string Currency, DateTime PaidAt, string Status, string? Reference, string? Method);
-public sealed record PaymentCreateDto(int UserId, decimal Amount, string Currency, DateTime PaidAt, string? Reference, string? Method);
-public sealed record PaymentUpdateDto(int Id, int UserId, decimal Amount, string Currency, DateTime PaidAt, string Status, string? Reference, string? Method);
+public sealed class PaymentListDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "TRY"; // ISO 4217, 3 harf
+    public DateTime PaidAt { get; set; }
+    public string Status { get; set; } = "Paid";  // Pending/Failed/Paid
+}
+
+public sealed class PaymentDetailDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "TRY";
+    public DateTime PaidAt { get; set; }
+    public string Status { get; set; } = "Paid";
+    public string? Reference { get; set; }
+    public string? Method { get; set; }
+}
+
+public sealed class PaymentCreateDto
+{
+    public int UserId { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "TRY";
+    public DateTime PaidAt { get; set; }
+    public string? Reference { get; set; }
+    public string? Method { get; set; }
+}
+
+public sealed class PaymentUpdateDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "TRY";
+    public DateTime PaidAt { get; set; }
+    public string Status { get; set; } = "Paid";
+    public string? Reference { get; set; }
+    public string? Method { get; set; }
+}

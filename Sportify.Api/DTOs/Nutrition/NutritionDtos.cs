@@ -1,6 +1,38 @@
 ﻿namespace Sportify.Api.DTOs.Nutrition;
 
-public sealed record NutritionPlanListDto(int Id, string Title, bool IsActive, int? ClassId, DateTime CreatedAt);
-public sealed record NutritionPlanDetailDto(int Id, string Title, string PlanText, bool IsActive, int? ClassId, DateTime CreatedAt);
-public sealed record NutritionPlanCreateDto(string Title, string PlanText, bool IsActive, int? ClassId);
-public sealed record NutritionPlanUpdateDto(int Id, string Title, string PlanText, bool IsActive, int? ClassId);
+public sealed class NutritionPlanListDto
+{
+    public int Id { get; set; }
+    public string Team { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public DateTime UploadedAt { get; set; }
+}
+
+public sealed class NutritionPlanDetailDto
+{
+    public int Id { get; set; }
+    public string Team { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public DateTime UploadedAt { get; set; }
+}
+
+public sealed class NutritionPlanCreateDto
+{
+    public string Team { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+}
+
+public sealed class NutritionPlanUpdateDto
+{
+    public int Id { get; set; }
+    public string Team { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+}

@@ -1,71 +1,78 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using AutoMapper;
+using AutoMapper.QueryableExtensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Sportify.Infrastructure.Persistence;
-using Sportify.Shared.Constants;
+using Sportify.Api.DTOs.Payment;
 using Sportify.Domain.Entities;
+using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = RoleNames.Admin)]
-public class PaymentController(AppDbContext db) : ControllerBase
+[Authorize]
+public sealed class PaymentController : ControllerBase
 {
-    // GET /api/Payment/by-student/5?year=2025&month=9
-    [HttpGet("by-student/{studentId}")]
-    public async Task<IActionResult> GetByStudentMonth(int studentId, int? year, int? month)
+    private readonly AppDbContext _db;
+    private readonly IMapper _mapper;
+    public PaymentController(AppDbContext db, IMapper mapper) { _db = db; _mapper = mapper; }
+
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<PaymentListDto>>> GetAll(CancellationToken ct)
     {
-        var now = DateTime.UtcNow;
-        var y = year ?? now.Year;
-        var m = month ?? now.Month;
+        var list = await _db.Set<Payment>()
+            .AsNoTracking()
+            .OrderByDescending(x => x.Id) 
+            .ProjectTo<PaymentListDto>(_mapper.ConfigurationProvider)
+            .ToListAsync(ct);
 
-        var start = new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Utc);
-        var end = start.AddMonths(1);
-
-        var list = await db.Payments
-            .Where(p => p.StudentId == studentId && p.DateUtc >= start && p.DateUtc < end)
-            .OrderByDescending(p => p.DateUtc)
-            .Select(p => new {
-                id = p.Id,
-                studentId = p.StudentId,
-                amount = p.Amount,
-                dateUtc = p.DateUtc,
-                description = p.Description
-            })
-            .ToListAsync();
-
-        var total = list.Sum(x => x.amount);
-
-        return Ok(new { items = list, year = y, month = m, total });
+        return Ok(list);
     }
 
-    public sealed class PaymentCreateRequest
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<PaymentDetailDto>> GetById(int id, CancellationToken ct)
     {
-        public int StudentId { get; set; }
-        public decimal Amount { get; set; }
-        public DateTime? DateUtc { get; set; }
-        public string? Description { get; set; }
+        var dto = await _db.Set<Payment>()
+            .AsNoTracking()
+            .Where(x => x.Id == id)
+            .ProjectTo<PaymentDetailDto>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync(ct);
+
+        return dto is null ? NotFound() : Ok(dto);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] PaymentCreateRequest req)
+    public async Task<ActionResult<PaymentDetailDto>> Create(PaymentCreateDto input, CancellationToken ct)
     {
-        if (req.StudentId <= 0 || req.Amount <= 0) return BadRequest("StudentId ve Amount zorunludur.");
+        var entity = _mapper.Map<Payment>(input);
+        _db.Set<Payment>().Add(entity);
+        await _db.SaveChangesAsync(ct);
 
-        var entity = new Payment
-        {
-            StudentId = req.StudentId,
-            Amount = req.Amount,
-            DateUtc = (req.DateUtc ?? DateTime.UtcNow).Date,
-            Description = req.Description
-        };
+        var dto = _mapper.Map<PaymentDetailDto>(entity);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
+    }
 
-        await db.Payments.AddAsync(entity);
-        await db.SaveChangesAsync();
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, PaymentUpdateDto input, CancellationToken ct)
+    {
+        if (id != input.Id) return BadRequest();
+        var entity = await _db.Set<Payment>().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
 
-        return CreatedAtAction(nameof(GetByStudentMonth),
-            new { studentId = entity.StudentId, year = entity.DateUtc.Year, month = entity.DateUtc.Month },
-            new { id = entity.Id });
+        _mapper.Map(input, entity);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var entity = await _db.Set<Payment>().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
+
+        _db.Set<Payment>().Remove(entity);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
     }
 }

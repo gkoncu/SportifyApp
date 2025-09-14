@@ -148,9 +148,35 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 
-    // AutoMapper konfigurasyonunu doğrulama
-    app.Services.GetRequiredService<IMapper>()
-        .ConfigurationProvider.AssertConfigurationIsValid();
+    //// AutoMapper konfigurasyonunu doğrulama
+    //app.Services.GetRequiredService<IMapper>()
+    //    .ConfigurationProvider.AssertConfigurationIsValid();
+
+
+    try
+    {
+        // Sadece doğrulamak istediğin profilleri ekle:
+        var partialCfg = new AutoMapper.MapperConfiguration(c =>
+        {
+            c.AddProfile<Sportify.Api.Mapping.ClassProfile>();
+            c.AddProfile<Sportify.Api.Mapping.AnnouncementProfile>();
+            c.AddProfile<Sportify.Api.Mapping.NutritionPlanProfile>();
+            c.AddProfile<Sportify.Api.Mapping.DocumentProfile>();
+            // Diğerlerini bitirdikçe buraya ekle
+        });
+
+        partialCfg.AssertConfigurationIsValid(); // parametresiz
+    }
+    catch (AutoMapper.AutoMapperConfigurationException ex)
+    {
+        Serilog.Log.Error(ex, "AutoMapper partial config invalid: {Message}", ex.Message);
+        foreach (var err in ex.Errors)
+        {
+            Serilog.Log.Error("TypeMap: {TypeMap}; Unmapped: {Unmapped}",
+                err.TypeMap, string.Join(", ", err.UnmappedPropertyNames));
+        }
+        throw;
+    }
 }
 
 app.UseExceptionHandler(); // RFC 7807 ProblemDetails

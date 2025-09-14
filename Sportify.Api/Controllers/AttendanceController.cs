@@ -1,78 +1,78 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using AutoMapper;
+using AutoMapper.QueryableExtensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Sportify.Api.DTOs.Attendance;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = RoleNames.Admin)]
-public class AttendanceController(AppDbContext _db) : ControllerBase
+[Authorize]
+public sealed class AttendanceController : ControllerBase
 {
-    [HttpGet("by-class/{classId}/today")]
-    public async Task<IActionResult> GetTodayByClass(int classId)
+    private readonly AppDbContext _db;
+    private readonly IMapper _mapper;
+    public AttendanceController(AppDbContext db, IMapper mapper) { _db = db; _mapper = mapper; }
+
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<AttendanceListDto>>> GetAll(CancellationToken ct)
     {
-        var today = DateTime.UtcNow.Date;
+        var list = await _db.Set<Attendance>()
+            .AsNoTracking()
+            .OrderByDescending(x => x.Id)
+            .ProjectTo<AttendanceListDto>(_mapper.ConfigurationProvider)
+            .ToListAsync(ct);
 
-        var students = await _db.Users
-            .Where(u => u.ClassId == classId && u.Role == RoleNames.Student)
-            .Select(u => new { u.Id, FullName = u.StudentName })
-            .ToListAsync();
-
-        var marked = await _db.Attendances
-            .Where(a => a.ClassId == classId && a.DateUtc == today)
-            .ToListAsync();
-
-        var result = students
-            .Select(s => new
-            {
-                studentId = s.Id,
-                fullName = s.FullName ?? "(Ad belirtilmemiş)",
-                present = marked.Any(m => m.StudentId == s.Id && m.Present)
-            })
-            .OrderBy(x => x.fullName)
-            .ToList();
-
-        return Ok(result);
+        return Ok(list);
     }
 
-    public sealed class AttendanceMarkRequest
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<AttendanceDetailDto>> GetById(int id, CancellationToken ct)
     {
-        public int ClassId { get; set; }
-        public DateTime? DateUtc { get; set; } 
-        public List<int> PresentIds { get; set; } = new();
+        var dto = await _db.Set<Attendance>()
+            .AsNoTracking()
+            .Where(x => x.Id == id)
+            .ProjectTo<AttendanceDetailDto>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync(ct);
+
+        return dto is null ? NotFound() : Ok(dto);
     }
 
-    [HttpPost("mark")]
-    public async Task<IActionResult> Mark([FromBody] AttendanceMarkRequest req)
+    [HttpPost]
+    public async Task<ActionResult<AttendanceDetailDto>> Create(AttendanceCreateDto input, CancellationToken ct)
     {
-        var date = (req.DateUtc ?? DateTime.UtcNow).Date;
+        var entity = _mapper.Map<Attendance>(input);
+        _db.Set<Attendance>().Add(entity);
+        await _db.SaveChangesAsync(ct);
 
-        var old = _db.Attendances.Where(a => a.ClassId == req.ClassId && a.DateUtc == date);
-        _db.Attendances.RemoveRange(old);
+        var dto = _mapper.Map<AttendanceDetailDto>(entity);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
+    }
 
-        var entities = req.PresentIds
-            .Distinct()
-            .Select(id => new Attendance
-            {
-                ClassId = req.ClassId,
-                StudentId = id,
-                DateUtc = date,
-                Present = true
-            });
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, AttendanceUpdateDto input, CancellationToken ct)
+    {
+        if (id != input.Id) return BadRequest();
+        var entity = await _db.Set<Attendance>().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
 
-        await _db.Attendances.AddRangeAsync(entities);
-        await _db.SaveChangesAsync();
+        _mapper.Map(input, entity);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
 
-        return Ok(new
-        {
-            message = "Yoklama kaydedildi.",
-            classId = req.ClassId,
-            dateUtc = date,
-            presentCount = req.PresentIds.Distinct().Count()
-        });
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var entity = await _db.Set<Attendance>().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
+
+        _db.Set<Attendance>().Remove(entity);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
     }
 }

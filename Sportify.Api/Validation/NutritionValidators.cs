@@ -7,9 +7,10 @@ public sealed class NutritionPlanCreateDtoValidator : AbstractValidator<Nutritio
 {
     public NutritionPlanCreateDtoValidator()
     {
-        RuleFor(x => x.Title).NotEmpty().MaximumLength(150);
-        RuleFor(x => x.PlanText).NotEmpty().MaximumLength(8000);
-        RuleFor(x => x.ClassId).GreaterThan(0).When(x => x.ClassId.HasValue);
+        RuleFor(x => x.Team).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.FilePath).NotEmpty();
+        RuleFor(x => x.StartDate).LessThan(x => x.EndDate)
+            .WithMessage("StartDate, EndDate'den önce olmalı.");
     }
 }
 
@@ -17,9 +18,9 @@ public sealed class NutritionPlanUpdateDtoValidator : AbstractValidator<Nutritio
 {
     public NutritionPlanUpdateDtoValidator()
     {
-        RuleFor(x => x.Id).GreaterThan(0);
-        RuleFor(x => x.Title).NotEmpty().MaximumLength(150);
-        RuleFor(x => x.PlanText).NotEmpty().MaximumLength(8000);
-        RuleFor(x => x.ClassId).GreaterThan(0).When(x => x.ClassId.HasValue);
+        RuleFor(x => x.Team).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.FilePath).NotEmpty();
+        RuleFor(x => x.StartDate).LessThan(x => x.EndDate)
+            .WithMessage("StartDate, EndDate'den önce olmalı.");
     }
 }
