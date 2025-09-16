@@ -36,3 +36,11 @@ public sealed class NutritionPlanUpdateDto
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
 }
+
+public sealed class NutritionPlanUploadDto
+{
+    public string Team { get; set; } = "";
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public IFormFile? PdfFile { get; set; }
+}

@@ -17,26 +17,14 @@ public sealed class PaymentController : BaseController
         ViewBag.Students = students;
 
         if (studentId is null || studentId <= 0)
-        {
-            return View(new PaymentListVm
-            {
-                StudentId = 0,
-                Year = DateTime.UtcNow.Year,
-                Month = DateTime.UtcNow.Month
-            });
-        }
+            return View(new PaymentListVm { Items = new() });
 
-        var y = year ?? DateTime.UtcNow.Year;
-        var m = month ?? DateTime.UtcNow.Month;
+        var url = $"api/Payment/by-student?studentId={studentId.Value}";
+        if (year is not null) url += $"&year={year.Value}";
+        if (month is not null) url += $"&month={month.Value}";
 
-        var resp = await Api.GetFromJsonAsync<PaymentListVm>($"api/Payment/by-student/{studentId}?year={y}&month={m}");
-
-        var model = resp ?? new PaymentListVm { Items = new List<PaymentListItemVm>(), Total = 0, Year = y, Month = m };
-        model.StudentId = studentId.Value; 
-        model.Year = y;                  
-        model.Month = m;                 
-
-        return View(model);
+        var data = await Api.GetFromJsonAsync<PaymentListVm>(url);
+        return View(data ?? new PaymentListVm { StudentId = studentId.Value, Items = new() });
     }
 
     public async Task<IActionResult> Create(int? studentId)
