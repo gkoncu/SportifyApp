@@ -37,3 +37,10 @@ public sealed class AttendanceUpdateDto
     public bool Present { get; set; }
     public string? Note { get; set; }
 }
+
+public sealed class AttendanceMarkDto
+{
+    public int ClassId { get; set; }
+    public DateTime? DateUtc { get; set; }
+    public List<int> PresentIds { get; set; } = new();
+}

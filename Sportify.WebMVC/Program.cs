@@ -8,20 +8,19 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
-using Sportify.WebMVC.Services; // AuthHeaderHandler burada olmalı
+using Sportify.WebMVC.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // -------------------- Serilog --------------------
 Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(builder.Configuration) // appsettings(.*).json içindeki "Serilog" bölümünü okur
+    .ReadFrom.Configuration(builder.Configuration)
     .CreateLogger();
 builder.Host.UseSerilog();
 
 // -------------------- Services --------------------
 builder.Services.AddProblemDetails();
 
-// MVC + FluentValidation (projede validator'lar varsa otomatik yükler)
 builder.Services.AddControllersWithViews();
 
 builder.Services
@@ -31,7 +30,6 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
 builder.Services.AddHttpContextAccessor();
 
-// Cookie Authentication (JWT'yi cookie'de taşıyan yaklaşım için)
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
@@ -39,21 +37,19 @@ builder.Services
         o.Cookie.Name = "sportify_auth";
         o.Cookie.HttpOnly = true;
         o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-        o.Cookie.SameSite = SameSiteMode.Lax;          // Dış yönlendirme akışlarına göre Lax/Strict seçebilirsin
+        o.Cookie.SameSite = SameSiteMode.Lax;
         o.SlidingExpiration = true;
-        o.ExpireTimeSpan = TimeSpan.FromMinutes(60);   // API JWT süresi ile uyumlu tut
+        o.ExpireTimeSpan = TimeSpan.FromMinutes(60);
         o.LoginPath = "/Account/Login";
         o.LogoutPath = "/Account/Logout";
         o.AccessDeniedPath = "/Account/AccessDenied";
     });
 
-// API HttpClient (+ Authorization header için handler)
 builder.Services.AddTransient<AuthHeaderHandler>();
 
 var apiBaseUrl = builder.Configuration["ApiBaseUrl"]; // appsettings.json -> "ApiBaseUrl": "https://localhost:7240/"
 if (string.IsNullOrWhiteSpace(apiBaseUrl))
 {
-    // Geliştirmede unutulursa makul bir varsayılan verelim
     apiBaseUrl = "https://localhost:7240/";
 }
 
@@ -65,11 +61,16 @@ builder.Services.AddHttpClient("Api", client =>
 })
 .AddHttpMessageHandler<AuthHeaderHandler>();
 
+builder.Services.AddHttpClient("AuthorizedClient", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(100);
+})
+.AddHttpMessageHandler<AuthHeaderHandler>();
+
 var app = builder.Build();
 
 // -------------------- Pipeline --------------------
 // Global exception → RFC7807 ProblemDetails
-// NOT: Önceden bir custom ExceptionHandlingMiddleware kullanıyorsan kaldır.
 app.UseExceptionHandler();
 
 app.UseSerilogRequestLogging(opts =>

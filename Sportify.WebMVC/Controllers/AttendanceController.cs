@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
+using Sportify.WebMVC.Models.Attendance;
 using System.Net.Http.Json;
 
 namespace Sportify.WebMVC.Controllers;
@@ -18,37 +19,53 @@ public sealed class AttendanceController : BaseController
         return View(classes);
     }
 
+    [HttpGet]
     public async Task<IActionResult> Today(int classId)
     {
         if (classId <= 0) return BadRequest("classId gerekli.");
 
-        var list = await Api.GetFromJsonAsync<List<AttendanceItemViewModel>>(
-            $"api/Attendance/by-class/{classId}/today");
+        // API alias: GET /api/Attendance/students/{classId}
+        var students = await Api.GetFromJsonAsync<List<StudentMiniVm>>($"api/Attendance/students/{classId}")
+                       ?? new();
 
-        ViewBag.ClassId = classId;
-        ViewBag.DateUtc = DateTime.UtcNow.Date;
+        var vm = new AttendanceTodayVm
+        {
+            ClassId = classId,
+            DateUtc = DateTime.UtcNow.Date,
+            Students = students.Select(s => new AttendanceRowVm
+            {
+                StudentId = s.Id,
+                DisplayName = s.DisplayName,
+                Present = false
+            }).ToList()
+        };
 
-        return View(list ?? new());
+        return View(vm);
     }
 
+    // POST: /Attendance/Mark  (form submit/JS fetch)
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Mark(AttendanceMarkPostModel model)
     {
-        if (model.ClassId <= 0)
+        if (model.ClassId <= 0) return BadRequest("classId geçersiz.");
+
+        // API: POST /api/Attendance/mark (JSON body)
+        var payload = new
         {
-            TempData["Error"] = "classId gerekli.";
-            return RedirectToAction(nameof(Index));
+            classId = model.ClassId,
+            dateUtc = model.DateUtc,
+            presentIds = model.PresentIds ?? new List<int>()
+        };
+
+        var res = await Api.PostAsJsonAsync("api/Attendance/mark", payload);
+        if (!res.IsSuccessStatusCode)
+        {
+            TempData["Error"] = $"Yoklama kaydedilemedi: {(int)res.StatusCode} {res.ReasonPhrase}";
+            return RedirectToAction(nameof(Today), new { classId = model.ClassId });
         }
 
-        model.DateUtc ??= DateTime.UtcNow.Date;
-
-        var res = await Api.PostAsJsonAsync("api/Attendance/mark", model);
-        if (!res.IsSuccessStatusCode)
-            TempData["Error"] = $"Yoklama kaydedilemedi: {(int)res.StatusCode} {res.ReasonPhrase}";
-        else
-            TempData["Success"] = "Yoklama kaydedildi.";
-
+        TempData["Success"] = "Yoklama kaydedildi.";
         return RedirectToAction(nameof(Today), new { classId = model.ClassId });
     }
 }

@@ -34,3 +34,10 @@ public sealed class UserUpdateDto
     public string Role { get; set; } = "User";
     public bool IsActive { get; set; } = true;
 }
+
+public sealed class UserMiniDto
+{
+    public int Id { get; set; }
+    public string DisplayName { get; set; } = "";
+    public int? ClassId { get; set; }
+}

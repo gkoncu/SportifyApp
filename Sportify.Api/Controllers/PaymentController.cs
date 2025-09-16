@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Payment;
+using Sportify.Api.DTOs.User;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 
@@ -74,5 +75,74 @@ public sealed class PaymentController : ControllerBase
         _db.Set<Payment>().Remove(entity);
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    [HttpGet("students/{classId:int}")]
+    public async Task<ActionResult<IEnumerable<UserMiniDto>>> GetStudentsForPayments(int classId, CancellationToken ct)
+    {
+        var list = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.ClassId == classId)
+            .OrderBy(u => u.Username)
+            .Select(u => new UserMiniDto
+            {
+                Id = u.Id,
+                DisplayName = string.IsNullOrWhiteSpace(u.Username) ? u.Email : u.Username,
+                ClassId = u.ClassId
+            })
+            .ToListAsync(ct);
+
+        return Ok(list);
+    }
+
+    [HttpGet("by-student")]
+    public async Task<ActionResult<PaymentMonthlyListDto>> GetByStudent(
+        [FromQuery] int studentId,
+        [FromQuery] int? year,
+        [FromQuery] int? month,
+        CancellationToken ct)
+    {
+        if (studentId <= 0) return BadRequest("studentId gerekli.");
+
+        var query = _db.Set<Payment>()
+            .AsNoTracking()
+            .Where(p => p.StudentId == studentId);
+
+        int usedYear, usedMonth;
+        DateTime start, end;
+
+        if (year.HasValue)
+        {
+            usedYear = year.Value;
+            usedMonth = month.GetValueOrDefault(1);
+            start = new DateTime(usedYear, usedMonth, 1, 0, 0, 0, DateTimeKind.Utc);
+            end = (month.HasValue ? start.AddMonths(1) : new DateTime(usedYear + 1, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            query = query.Where(p => p.DateUtc >= start && p.DateUtc < end);
+        }
+        else
+        {
+            var now = DateTime.UtcNow;
+            usedYear = now.Year;
+            usedMonth = now.Month;
+            start = new DateTime(usedYear, usedMonth, 1, 0, 0, 0, DateTimeKind.Utc);
+            end = start.AddMonths(1);
+            query = query.Where(p => p.DateUtc >= start && p.DateUtc < end);
+        }
+
+        var items = await query
+            .OrderByDescending(p => p.Id)
+            .ProjectTo<PaymentMonthlyListItemDto>(_mapper.ConfigurationProvider)
+            .ToListAsync(ct);
+
+        var result = new PaymentMonthlyListDto
+        {
+            StudentId = studentId,
+            Year = usedYear,
+            Month = usedMonth,
+            Total = items.Sum(i => i.Amount),
+            Items = items
+        };
+
+        return Ok(result);
     }
 }

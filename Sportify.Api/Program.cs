@@ -162,6 +162,8 @@ if (app.Environment.IsDevelopment())
             c.AddProfile<Sportify.Api.Mapping.AnnouncementProfile>();
             c.AddProfile<Sportify.Api.Mapping.NutritionPlanProfile>();
             c.AddProfile<Sportify.Api.Mapping.DocumentProfile>();
+            c.AddProfile<Sportify.Api.Mapping.PaymentProfile>();
+            c.AddProfile<Sportify.Api.Mapping.AttendanceProfile>();
             // Diğerlerini bitirdikçe buraya ekle
         });
 

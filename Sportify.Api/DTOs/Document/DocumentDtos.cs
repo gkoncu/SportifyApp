@@ -36,3 +36,9 @@ public sealed class DocumentUpdateDto
     public string FilePath { get; set; } = "";
     public string FileType { get; set; } = "";
 }
+
+public sealed class DocumentUploadDto
+{
+    public int UserId { get; set; }
+    public IFormFile? File { get; set; }
+}

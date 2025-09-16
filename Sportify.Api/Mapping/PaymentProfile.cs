@@ -11,10 +11,12 @@ public sealed class PaymentProfile : Profile
         // Entity -> DTO
         CreateMap<Payment, PaymentListDto>();
         CreateMap<Payment, PaymentDetailDto>();
+        CreateMap<Payment, PaymentMonthlyListItemDto>();
 
         // DTO -> Entity
         CreateMap<PaymentCreateDto, Payment>(MemberList.None)
             .ForMember(d => d.Id, o => o.Ignore());
+
         CreateMap<PaymentUpdateDto, Payment>(MemberList.None)
             .ForMember(d => d.Id, o => o.Ignore());
     }

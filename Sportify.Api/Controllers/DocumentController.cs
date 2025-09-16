@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Document;
 using Sportify.Infrastructure.Persistence;
+using System.Diagnostics;
 
 namespace Sportify.Api.Controllers;
 
@@ -15,7 +16,9 @@ public sealed class DocumentController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
-    public DocumentController(AppDbContext db, IMapper mapper) { _db = db; _mapper = mapper; }
+    private readonly IWebHostEnvironment _env;
+
+    public DocumentController(AppDbContext db, IMapper mapper, IWebHostEnvironment env) { _db = db; _mapper = mapper; _env = env; }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<DocumentListDto>>> GetAll(CancellationToken ct)
@@ -73,5 +76,39 @@ public sealed class DocumentController : ControllerBase
         _db.Documents.Remove(entity);
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    [HttpPost("upload")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<DocumentDetailDto>> Upload([FromForm] DocumentUploadDto input, CancellationToken ct)
+    {
+        if (input.File is null || input.File.Length == 0)
+            return BadRequest("Dosya boş.");
+
+        var root = _env.WebRootPath ?? _env.ContentRootPath;
+        var uploadDir = Path.Combine(root, "uploads", "documents");
+        Directory.CreateDirectory(uploadDir);
+
+        var safeName = $"{Guid.NewGuid()}_{Path.GetFileName(input.File.FileName)}";
+        var physicalPath = Path.Combine(uploadDir, safeName);
+        await using (var fs = System.IO.File.Create(physicalPath))
+            await input.File.CopyToAsync(fs, ct);
+
+        var relativePath = $"/uploads/documents/{safeName}";
+
+        var entity = new Domain.Entities.Document
+        {
+            UserId = input.UserId,
+            FileName = input.File.FileName,
+            FilePath = relativePath,
+            FileType = input.File.ContentType,
+            UploadDate = DateTime.UtcNow
+        };
+
+        _db.Documents.Add(entity);
+        await _db.SaveChangesAsync(ct);
+
+        var dto = _mapper.Map<DocumentDetailDto>(entity);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
     }
 }

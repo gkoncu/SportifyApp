@@ -15,7 +15,14 @@ public sealed class NutritionPlanController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
-    public NutritionPlanController(AppDbContext db, IMapper mapper) { _db = db; _mapper = mapper; }
+    private readonly IWebHostEnvironment _env;
+
+    public NutritionPlanController(AppDbContext db, IMapper mapper, IWebHostEnvironment env)
+    {
+        _db = db; 
+        _mapper = mapper;
+        _env = env;
+    }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<NutritionPlanListDto>>> GetAll(CancellationToken ct)
@@ -73,5 +80,39 @@ public sealed class NutritionPlanController : ControllerBase
         _db.NutritionPlans.Remove(entity);
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    [HttpPost("upload")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<NutritionPlanDetailDto>> Upload([FromForm] NutritionPlanUploadDto input, CancellationToken ct)
+    {
+        if (input.PdfFile is null || input.PdfFile.Length == 0)
+            return BadRequest("Dosya boş.");
+
+        var root = _env.WebRootPath ?? _env.ContentRootPath;
+        var uploadDir = Path.Combine(root, "uploads", "nutrition");
+        Directory.CreateDirectory(uploadDir);
+
+        var safeName = $"{Guid.NewGuid()}_{Path.GetFileName(input.PdfFile.FileName)}";
+        var physicalPath = Path.Combine(uploadDir, safeName);
+        await using (var fs = System.IO.File.Create(physicalPath))
+            await input.PdfFile.CopyToAsync(fs, ct);
+
+        var relativePath = $"/uploads/nutrition/{safeName}";
+
+        var entity = new Domain.Entities.NutritionPlan
+        {
+            Team = input.Team,
+            FilePath = relativePath,
+            StartDate = input.StartDate,
+            EndDate = input.EndDate,
+            UploadedAt = DateTime.UtcNow
+        };
+
+        _db.NutritionPlans.Add(entity);
+        await _db.SaveChangesAsync(ct);
+
+        var dto = _mapper.Map<NutritionPlanDetailDto>(entity);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
     }
 }
