@@ -1,72 +1,58 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Shared.Constants;
+using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 using System.Net.Http.Json;
 
-namespace Sportify.WebMVC.Controllers
+namespace Sportify.WebMVC.Controllers;
+
+[Authorize(Roles = RoleNames.Admin)]
+public sealed class MatchController(IHttpClientFactory http, ILogger<MatchController> logger)
+    : BaseController(http, logger)
 {
-    [Authorize(Roles = RoleNames.Admin)]
-    public class MatchController : Controller
+    private const string ResourcePath = "/api/Match";
+
+    public async Task<IActionResult> Index()
     {
-        private readonly IHttpClientFactory _http;
-        private readonly IConfiguration _config;
+        var items = await Api.GetFromJsonAsync<List<MatchViewModel>>(ResourcePath);
+        return View(items);
+    }
 
-        public MatchController(IHttpClientFactory http, IConfiguration config)
-        {
-            _http = http;
-            _config = config;
-        }
+    public IActionResult Create() => View(new MatchViewModel { MatchDate = DateTime.Today, Score = "" });
 
-        public async Task<IActionResult> Index()
-        {
-            var client = _http.CreateClient("AuthorizedClient");
-            var items = await client.GetFromJsonAsync<List<MatchViewModel>>(
-                $"{_config["ApiBaseUrl"]}/api/match");
-            return View(items);
-        }
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(MatchViewModel vm)
+    {
+        if (!ModelState.IsValid) return View(vm);
 
-        public IActionResult Create() =>
-            View(new MatchViewModel { MatchDate = DateTime.Today, Score = "" });
+        var res = await Api.PostAsJsonAsync(ResourcePath, vm);
+        return res.IsSuccessStatusCode ? RedirectToAction(nameof(Index)) : View(vm);
+    }
 
-        [HttpPost]
-        public async Task<IActionResult> Create(MatchViewModel vm)
-        {
-            if (!ModelState.IsValid) return View(vm);
-            var client = _http.CreateClient("AuthorizedClient");
-            var res = await client.PostAsJsonAsync(
-                $"{_config["ApiBaseUrl"]}/api/match", vm);
-            return res.IsSuccessStatusCode
-                ? RedirectToAction(nameof(Index))
-                : View(vm);
-        }
+    public async Task<IActionResult> Edit(int id)
+    {
+        var vm = await Api.GetFromJsonAsync<MatchViewModel>($"{ResourcePath}/{id}");
+        if (vm is null) return NotFound();
+        return View(vm);
+    }
 
-        public async Task<IActionResult> Edit(int id)
-        {
-            var client = _http.CreateClient("AuthorizedClient");
-            var vm = await client.GetFromJsonAsync<MatchViewModel>(
-                $"{_config["ApiBaseUrl"]}/api/match/{id}");
-            if (vm is null) return NotFound();
-            return View(vm);
-        }
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, MatchViewModel vm)
+    {
+        if (!ModelState.IsValid) return View(vm);
 
-        [HttpPost]
-        public async Task<IActionResult> Edit(int id, MatchViewModel vm)
-        {
-            if (!ModelState.IsValid) return View(vm);
-            var client = _http.CreateClient("AuthorizedClient");
-            var res = await client.PutAsJsonAsync(
-                $"{_config["ApiBaseUrl"]}/api/match/{id}", vm);
-            return res.IsSuccessStatusCode
-                ? RedirectToAction(nameof(Index))
-                : View(vm);
-        }
+        var res = await Api.PutAsJsonAsync($"{ResourcePath}/{id}", vm);
+        return res.IsSuccessStatusCode ? RedirectToAction(nameof(Index)) : View(vm);
+    }
 
-        public async Task<IActionResult> Delete(int id)
-        {
-            var client = _http.CreateClient("AuthorizedClient");
-            await client.DeleteAsync($"{_config["ApiBaseUrl"]}/api/match/{id}");
-            return RedirectToAction(nameof(Index));
-        }
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        await Api.DeleteAsync($"{ResourcePath}/{id}");
+        return RedirectToAction(nameof(Index));
     }
 }

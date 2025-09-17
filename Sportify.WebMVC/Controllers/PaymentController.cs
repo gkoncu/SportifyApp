@@ -7,19 +7,21 @@ using Sportify.WebMVC.Models;
 namespace Sportify.WebMVC.Controllers;
 
 [Authorize(Roles = "admin")]
-public sealed class PaymentController : BaseController
+public sealed class PaymentController(IHttpClientFactory http)
+    : BaseController(http)
 {
-    public PaymentController(IHttpClientFactory http) : base(http) { }
+    private const string UsersPath = "/api/User/students";
+    private const string ResourcePath = "/api/Payment";
 
     public async Task<IActionResult> Index(int? studentId, int? year, int? month)
     {
-        var students = await Api.GetFromJsonAsync<List<StudentListItemViewModel>>("/api/User/students") ?? new();
+        var students = await Api.GetFromJsonAsync<List<StudentListItemViewModel>>(UsersPath) ?? new();
         ViewBag.Students = students;
 
         if (studentId is null || studentId <= 0)
             return View(new PaymentListVm { Items = new() });
 
-        var url = $"/api/Payment/by-student?studentId={studentId.Value}";
+        var url = $"{ResourcePath}/by-student?studentId={studentId.Value}";
         if (year is not null) url += $"&year={year.Value}";
         if (month is not null) url += $"&month={month.Value}";
 
@@ -29,7 +31,7 @@ public sealed class PaymentController : BaseController
 
     public async Task<IActionResult> Create(int? studentId)
     {
-        var students = await Api.GetFromJsonAsync<List<StudentListItemViewModel>>("/api/User/students") ?? new();
+        var students = await Api.GetFromJsonAsync<List<StudentListItemViewModel>>(UsersPath) ?? new();
         ViewBag.Students = students;
 
         return View(new PaymentCreateVm
@@ -47,7 +49,7 @@ public sealed class PaymentController : BaseController
         if (model.Amount <= 0) ModelState.AddModelError(nameof(model.Amount), "Tutar pozitif olmalı.");
         if (!ModelState.IsValid) return await Create(model.StudentId);
 
-        var res = await Api.PostAsJsonAsync("/api/Payment", model);
+        var res = await Api.PostAsJsonAsync(ResourcePath, model);
         if (!res.IsSuccessStatusCode)
         {
             TempData["Error"] = $"Ödeme eklenemedi: {(int)res.StatusCode} {res.ReasonPhrase}";
