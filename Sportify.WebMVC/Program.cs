@@ -47,23 +47,17 @@ builder.Services
 
 builder.Services.AddTransient<AuthHeaderHandler>();
 
-var apiBaseUrl = builder.Configuration["ApiBaseUrl"]; // appsettings.json -> "ApiBaseUrl": "https://localhost:7240/"
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"];
 if (string.IsNullOrWhiteSpace(apiBaseUrl))
 {
-    apiBaseUrl = "https://localhost:7240/";
+    apiBaseUrl = "https://localhost:7240";
 }
 
 builder.Services.AddHttpClient("Api", client =>
 {
-    client.BaseAddress = new Uri(apiBaseUrl);
+    client.BaseAddress = new Uri(apiBaseUrl, UriKind.Absolute);
     client.Timeout = TimeSpan.FromSeconds(100);
-    client.DefaultRequestHeaders.ConnectionClose = false;
-})
-.AddHttpMessageHandler<AuthHeaderHandler>();
-
-builder.Services.AddHttpClient("AuthorizedClient", client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(100);
+    //client.DefaultRequestHeaders.ConnectionClose = false;
 })
 .AddHttpMessageHandler<AuthHeaderHandler>();
 
