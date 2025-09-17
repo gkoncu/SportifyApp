@@ -8,7 +8,7 @@ namespace Sportify.WebMVC.Controllers;
 [Authorize(Roles = "admin")]
 public sealed class ClassesController : BaseController
 {
-    private const string ResourcePath = "api/Class";
+    private const string ResourcePath = "/api/Class";
 
     public ClassesController(IHttpClientFactory httpClientFactory) : base(httpClientFactory) { }
 
@@ -28,7 +28,7 @@ public sealed class ClassesController : BaseController
         }
 
         var payload = new { name = model.Name };
-        var res = await Api.PostAsJsonAsync("api/Class", payload);
+        var res = await Api.PostAsJsonAsync("/api/Class", payload);
 
         if (!res.IsSuccessStatusCode)
         {

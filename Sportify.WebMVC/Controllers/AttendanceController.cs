@@ -15,7 +15,7 @@ public sealed class AttendanceController : BaseController
     public async Task<IActionResult> Index()
     {
         // TODO: teacher ise sadece kendi sınıflarını çek
-        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("api/Class") ?? new();
+        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("/api/Class") ?? new();
         return View(classes);
     }
 
@@ -25,7 +25,7 @@ public sealed class AttendanceController : BaseController
         if (classId <= 0) return BadRequest("classId gerekli.");
 
         // API alias: GET /api/Attendance/students/{classId}
-        var students = await Api.GetFromJsonAsync<List<StudentMiniVm>>($"api/Attendance/students/{classId}")
+        var students = await Api.GetFromJsonAsync<List<StudentMiniVm>>($"/api/Attendance/students/{classId}")
                        ?? new();
 
         var vm = new AttendanceTodayVm
@@ -58,7 +58,7 @@ public sealed class AttendanceController : BaseController
             presentIds = model.PresentIds ?? new List<int>()
         };
 
-        var res = await Api.PostAsJsonAsync("api/Attendance/mark", payload);
+        var res = await Api.PostAsJsonAsync("/api/Attendance/mark", payload);
         if (!res.IsSuccessStatusCode)
         {
             TempData["Error"] = $"Yoklama kaydedilemedi: {(int)res.StatusCode} {res.ReasonPhrase}";

@@ -13,9 +13,9 @@ public sealed class DashboardController : BaseController
 
     public async Task<IActionResult> Index()
     {
-        var profile = await Api.GetFromJsonAsync<UserProfileVm>("api/User/profile");
+        var profile = await Api.GetFromJsonAsync<UserProfileVm>("/api/User/profile");
 
-        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("api/Class") ?? new();
+        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("/api/Class") ?? new();
 
         var vm = new DashboardIndexVm
         {

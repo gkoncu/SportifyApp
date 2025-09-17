@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Json; // <-- ÖNEMLİ
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 

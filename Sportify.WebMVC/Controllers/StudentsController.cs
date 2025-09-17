@@ -8,7 +8,7 @@ namespace Sportify.WebMVC.Controllers;
 [Authorize(Roles = "admin")]
 public sealed class StudentsController : BaseController
 {
-    private const string ResourcePath = "api/User/students";
+    private const string ResourcePath = "/api/User/students";
 
     public StudentsController(IHttpClientFactory httpClientFactory) : base(httpClientFactory) { }
 
