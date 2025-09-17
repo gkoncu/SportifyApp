@@ -7,22 +7,22 @@ using Sportify.WebMVC.Models;
 namespace Sportify.WebMVC.Controllers;
 
 [Authorize]
-public sealed class DashboardController : BaseController
+public sealed class DashboardController(IHttpClientFactory http, ILogger<DashboardController> logger)
+    : BaseController(http, logger)
 {
-    public DashboardController(IHttpClientFactory http) : base(http) { }
+    private const string UserPath = "/api/User";
+    private const string ClassPath = "/api/Class";
 
     public async Task<IActionResult> Index()
     {
-        var profile = await Api.GetFromJsonAsync<UserProfileVm>("api/User/profile");
-
-        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("api/Class") ?? new();
+        var profile = await Api.GetFromJsonAsync<UserProfileVm>($"{UserPath}/profile");
+        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassPath) ?? new();
 
         var vm = new DashboardIndexVm
         {
             Profile = profile,
             Classes = classes
         };
-
         return View(vm);
     }
 }

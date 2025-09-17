@@ -1,18 +1,17 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Json; // <-- ÖNEMLİ
+using System.Net.Http.Json;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 
 namespace Sportify.WebMVC.Controllers;
 
 [Authorize(Roles = "admin")]
-public sealed class AnnouncementsController : BaseController
+public sealed class AnnouncementsController(IHttpClientFactory http)
+    : BaseController(http)
 {
-    private const string ResourcePath = "api/Announcement";
-    private const string ClassesPath = "api/Class";
-
-    public AnnouncementsController(IHttpClientFactory httpClientFactory) : base(httpClientFactory) { }
+    private const string ResourcePath = "/api/Announcement";
+    private const string ClassesPath = "/api/Class";
 
     public async Task<IActionResult> Index(int? classId)
     {

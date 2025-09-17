@@ -6,11 +6,10 @@ using Sportify.WebMVC.Models;
 namespace Sportify.WebMVC.Controllers;
 
 [Authorize(Roles = "admin")]
-public sealed class ClassesController : BaseController
+public sealed class ClassesController(IHttpClientFactory http, ILogger<ClassesController> logger)
+    : BaseController(http, logger)
 {
-    private const string ResourcePath = "api/Class";
-
-    public ClassesController(IHttpClientFactory httpClientFactory) : base(httpClientFactory) { }
+    private const string ResourcePath = "/api/Class";
 
     public Task<IActionResult> Index() =>
         GetList<ClassViewModel>(ResourcePath);
@@ -28,7 +27,7 @@ public sealed class ClassesController : BaseController
         }
 
         var payload = new { name = model.Name };
-        var res = await Api.PostAsJsonAsync("api/Class", payload);
+        var res = await Api.PostAsJsonAsync(ResourcePath, payload);
 
         if (!res.IsSuccessStatusCode)
         {
