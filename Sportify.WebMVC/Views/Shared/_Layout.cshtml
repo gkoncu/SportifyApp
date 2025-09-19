@@ -27,32 +27,19 @@
                         <a class="nav-link" asp-controller="Dashboard" asp-action="Index">Panel</a>
                     </li>
 
-                    @* Yönetici & Koç *@
+                    @* Ortak *@
                     @if (User.IsInRole("admin") || User.IsInRole("coach"))
                     {
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Announcements" asp-action="Index">Duyurular</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Students" asp-action="Index">Öğrenciler</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Classes" asp-action="Index">Sınıflar</a>
-                        </li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Dashboard" asp-action="Index">Panel</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Classes" asp-action="Index">Sınıflar</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Students" asp-action="Index">Öğrenciler</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Announcements" asp-action="Index">Duyurular</a></li>
                     }
-                    @* Yoklama sadece admin *@
+                    @* Sadece Admin *@
                     @if (User.IsInRole("admin"))
                     {
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Attendance" asp-action="Index">Yoklama</a>
-                        </li>
-                    }
-                    @* Ödemeler admin/finance *@
-                    @if (User.IsInRole("admin") || User.IsInRole("finance"))
-                    {
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Payment" asp-action="Index">Ödemeler</a>
-                        </li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Attendance" asp-action="Index">Yoklama</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Payment" asp-action="Index">Ödemeler</a></li>
                     }
                 </ul>
 

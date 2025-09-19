@@ -25,7 +25,7 @@
     {
         public UserProfileVm? Profile { get; set; }
         public DashboardKpiVm Kpis { get; set; } = new();
-        public List<DashboardClassListItemVm> ClassesSummary { get; set; } = new();
+        public List<DashboardClassListItemVm> Classes { get; set; } = new();
         public List<AnnouncementViewModel> Announcements { get; set; } = new();
     }
 }
