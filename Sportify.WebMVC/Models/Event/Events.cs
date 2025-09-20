@@ -1,8 +1,17 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace Sportify.WebMVC.Models
+namespace Sportify.WebMVC.Models.Event
 {
-    public class EventViewModel
+    public sealed class EventListItemVm
+    {
+        public int Id { get; set; }
+        public int ClassId { get; set; }
+        public string ClassName { get; set; } = "";
+        public DateTime Start { get; set; }
+        public DateTime? End { get; set; }
+        public string? Location { get; set; }
+    }
+    public sealed class EventViewModel
     {
         public int Id { get; set; }
 
