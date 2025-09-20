@@ -7,6 +7,7 @@ using Sportify.Api.DTOs.Class;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
 using System.Security.Claims;
+using Sportify.Infrastructure.Security;
 
 namespace Sportify.Api.Controllers;
 
@@ -24,21 +25,16 @@ public sealed class ClassController : ControllerBase
         _mapper = mapper;
     }
 
-    private bool IsCoach() => User.IsInRole(RoleNames.Coach);
-    private Guid? CurrentUserId()
-    {
-        var s = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(s, out var g) ? g : null;
-    }
+
 
     [HttpGet]
     public async Task<ActionResult<List<ClassListDto>>> Get(CancellationToken ct)
     {
         var q = _db.Classes.AsNoTracking();
 
-        if (IsCoach())
+        if (User.IsCoach())
         {
-            var me = CurrentUserId();
+            var me = User.GetUserId();
             if (me is null) return Forbid();
 
             q = q.Where(c => c.CoachId == me);
@@ -57,9 +53,9 @@ public sealed class ClassController : ControllerBase
     {
         var q = _db.Classes.AsNoTracking().Where(c => c.Id == id);
 
-        if (IsCoach())
+        if (User.IsCoach())
         {
-            var me = CurrentUserId();
+            var me = User.GetUserId();
             if (me is null) return Forbid();
             q = q.Where(c => c.CoachId == me);
         }
