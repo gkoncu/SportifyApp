@@ -1,9 +1,7 @@
-﻿@using Sportify.WebMVC.Controllers
-@model ClassDetailsVm
+﻿@model Sportify.WebMVC.Controllers.ClassDetailsVm
 @{
     ViewData["Title"] = "Sınıf Detayı";
     var isAdmin = User.IsInRole("Admin");
-    var isCoach = User.IsInRole("Coach");
 }
 
 <h2 class="mb-3">@Model.Class.Name</h2>
@@ -24,13 +22,11 @@
        asp-controller="Attendance" asp-action="Index" asp-route-classId="@Model.Class.Id">
         Yoklamaya Git
     </a>
-
     <a class="btn btn-outline-secondary"
        asp-controller="Payment" asp-action="Index" asp-route-classId="@Model.Class.Id">
         Ödemeleri Gör
     </a>
 
-    @* Admin özel aksiyonlar – silme/koç atama ileride burada olabilir *@
     @if (isAdmin)
     {
         <a class="btn btn-outline-danger"

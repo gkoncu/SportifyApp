@@ -23,10 +23,6 @@
             <nav id="topNav" class="collapse navbar-collapse">
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
 
-                    <li class="nav-item">
-                        <a class="nav-link" asp-controller="Dashboard" asp-action="Index">Panel</a>
-                    </li>
-
                     @* Ortak *@
                     @if (User.IsInRole("admin") || User.IsInRole("coach"))
                     {

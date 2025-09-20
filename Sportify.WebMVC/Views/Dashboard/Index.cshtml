@@ -2,12 +2,11 @@
 @{
     ViewData["Title"] = "Panel";
     var fullName = Model?.Profile?.Username ?? "Kullanıcı";
-    var role = (Model?.Profile?.Role ?? "-").ToLowerInvariant();
-    var isCoach = role == "coach";
+    var role = Model?.Profile?.Role ?? "-";
 }
 
 <h2 class="mb-2">Merhaba, @fullName</h2>
-<p class="text-muted mb-4">Rolünüz: <strong>@Model?.Profile?.Role</strong></p>
+<p class="text-muted mb-4">Rolünüz: <strong>@role</strong></p>
 
 <div class="row g-3 mb-4">
     <div class="col-md-4">
@@ -36,7 +35,7 @@
     </div>
 </div>
 
-<h5 class="mt-3 mb-2">Sınıflar @(isCoach ? "(Benim)" : "")</h5>
+<h5 class="mt-3 mb-2">Sınıflar</h5>
 @if (Model?.Classes?.Any() == true)
 {
     <div class="row g-3">
@@ -46,7 +45,8 @@
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
                         <h5 class="card-title mb-1">@c.Name</h5>
-                        <a class="btn btn-primary mt-auto" asp-controller="ClassInfo" asp-action="Details" asp-route-id="@c.Id">
+                        <a class="btn btn-primary mt-auto"
+                           asp-controller="ClassInfo" asp-action="Details" asp-route-id="@c.Id">
                             Detay
                         </a>
                     </div>
