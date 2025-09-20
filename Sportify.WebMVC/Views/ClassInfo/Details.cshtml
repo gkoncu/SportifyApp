@@ -1,17 +1,16 @@
-﻿@using Sportify.Shared.Constants
-@using Sportify.WebMVC.Controllers
+﻿@using Sportify.WebMVC.Controllers
 @model ClassDetailsVm
-
 @{
     ViewData["Title"] = "Sınıf Detayı";
-    var isAdmin = User.IsInRole(RoleNames.Admin);
+    var isAdmin = User.IsInRole("Admin");
+    var isCoach = User.IsInRole("Coach");
 }
 
 <h2 class="mb-3">@Model.Class.Name</h2>
 
 <div class="row g-3 mb-3">
     <div class="col-md-3">
-        <div class="card h-100">
+        <div class="card h-100 shadow-sm">
             <div class="card-body">
                 <div class="text-muted small">Öğrenci Sayısı</div>
                 <div class="fs-4 fw-semibold">@Model.Students.Count</div>
@@ -21,27 +20,39 @@
 </div>
 
 <div class="d-flex gap-2 mb-3">
+    <a class="btn btn-outline-primary"
+       asp-controller="Attendance" asp-action="Index" asp-route-classId="@Model.Class.Id">
+        Yoklamaya Git
+    </a>
+
+    <a class="btn btn-outline-secondary"
+       asp-controller="Payment" asp-action="Index" asp-route-classId="@Model.Class.Id">
+        Ödemeleri Gör
+    </a>
+
+    @* Admin özel aksiyonlar – silme/koç atama ileride burada olabilir *@
     @if (isAdmin)
     {
-        <a class="btn btn-outline-primary" asp-controller="Attendance" asp-action="Today" asp-route-classId="@Model.Class.Id">
-            Yoklamaya Git
-        </a>
-        <a class="btn btn-outline-secondary" asp-controller="Payment" asp-action="Index">
-            Ödemeleri Gör (Admin)
+        <a class="btn btn-outline-danger"
+           asp-controller="Classes" asp-action="Delete" asp-route-id="@Model.Class.Id">
+            Sil (Admin)
         </a>
     }
 </div>
 
 <h5>Öğrenciler</h5>
-@if (Model.Students.Any())
+@if (Model.Students?.Any() == true)
 {
     <div class="table-responsive">
         <table class="table table-striped">
-            <thead><tr><th>Ad</th></tr></thead>
+            <thead><tr><th>Ad</th><th>E-posta</th></tr></thead>
             <tbody>
                 @foreach (var s in Model.Students)
                 {
-                    <tr><td>@s.DisplayName</td></tr>
+                    <tr>
+                        <td>@s.DisplayName</td>
+                        <td>@(string.IsNullOrWhiteSpace(s.Email) ? "-" : s.Email)</td>
+                    </tr>
                 }
             </tbody>
         </table>

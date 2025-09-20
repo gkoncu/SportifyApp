@@ -15,4 +15,12 @@
         public int Id { get; set; }
         public string FullName { get; set; } = "";
     }
+
+    public sealed class StudentMiniVm
+    {
+        public int Id { get; set; }
+        public string DisplayName { get; set; } = "(Ad belirtilmemiş)";
+        public string? Email { get; set; }
+        public int? ClassId { get; set; }
+    }
 }

@@ -8,7 +8,7 @@ using Sportify.Shared.Constants;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+[Authorize(Roles = RoleNames.Admin + RoleNames.Coach)]
 public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassInfoController> logger)
     : BaseController(http, logger)
 {
@@ -17,10 +17,10 @@ public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassIn
 
     public async Task<IActionResult> Details(int id)
     {
-        var cls = await Api.GetFromJsonAsync<ClassViewModel>($"{ClassPath}/{id}");
+        var cls = await SafeGet<ClassViewModel>($"{ClassPath}/{id}");
         if (cls is null) return NotFound();
 
-        var students = await Api.GetFromJsonAsync<List<StudentMiniVm>>($"{UsersByClassPath}/{id}") ?? new();
+        var students = await SafeGet<List<StudentMiniVm>>($"{UsersByClassPath}/{id}") ?? new();
 
         var vm = new ClassDetailsVm
         {
@@ -28,6 +28,17 @@ public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassIn
             Students = students
         };
         return View(vm);
+    }
+
+    // ---- helpers ----
+    private async Task<T?> SafeGet<T>(string path)
+    {
+        try { return await Api.GetFromJsonAsync<T>(path); }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "GET {Path} çağrısında hata.", path);
+            return default;
+        }
     }
 }
 
