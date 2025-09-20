@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Announcement;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
 using System.Security.Claims;
 
@@ -19,21 +20,14 @@ public sealed class AnnouncementController : ControllerBase
     private readonly IMapper _mapper;
     public AnnouncementController(AppDbContext db, IMapper mapper) { _db = db; _mapper = mapper; }
 
-    private bool IsCoach() => User.IsInRole(RoleNames.Coach);
-    private Guid? CurrentUserId()
-    {
-        var s = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(s, out var g) ? g : null;
-    }
-
     [HttpGet]
     public async Task<ActionResult<List<AnnouncementListDto>>> Get(CancellationToken ct)
     {
         var q = _db.Announcements.AsNoTracking().Where(a => a.IsActive);
 
-        if (IsCoach())
+        if (User.IsCoach())
         {
-            var me = CurrentUserId();
+            var me = User.GetUserId();
             if (me is null) return Forbid();
 
             var myClassIds = await _db.Classes
