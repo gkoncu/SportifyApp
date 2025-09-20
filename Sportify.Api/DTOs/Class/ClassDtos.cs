@@ -11,14 +11,13 @@ public sealed class ClassDetailDto
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
-    public Guid CoachId { get; set; }
-    public DateTime CreatedAt { get; set; }
+    public Guid? CoachId { get; set; }
 }
 
 public sealed class ClassCreateDto
 {
     public string Name { get; set; } = "";
-    public Guid CoachId { get; set; }
+    public Guid? CoachId { get; set; }
 }
 
 public sealed class ClassUpdateDto
