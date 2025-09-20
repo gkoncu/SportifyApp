@@ -8,6 +8,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
+using Sportify.Infrastructure.Auth;
+using Sportify.Shared.Constants;
 using Sportify.WebMVC.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,6 +24,12 @@ builder.Host.UseSerilog();
 builder.Services.AddProblemDetails();
 
 builder.Services.AddControllersWithViews();
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(Policies.AdminOrCoach, policy =>
+        policy.RequireRole(RoleNames.Admin, RoleNames.Coach));
+});
 
 builder.Services
     .AddFluentValidationAutoValidation()

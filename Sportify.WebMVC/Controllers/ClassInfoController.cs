@@ -5,11 +5,11 @@ using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 using Sportify.WebMVC.Models.Attendance;
 using Sportify.Shared.Constants;
+using Sportify.Infrastructure.Auth;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = RoleNames.Admin + " ," +
-    RoleNames.Coach)]
+[Authorize(Policy = Policies.AdminOrCoach)]
 public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassInfoController> logger)
     : BaseController(http, logger)
 {
