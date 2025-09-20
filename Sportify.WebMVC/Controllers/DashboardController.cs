@@ -18,8 +18,8 @@ public sealed class DashboardController(IHttpClientFactory http, ILogger<Dashboa
         var classes = await Api.GetFromJsonAsync<List<DashboardClassListItemVm>>(ClassesPath, ct)
                       ?? new List<DashboardClassListItemVm>();
 
-        var announcements = await Api.GetFromJsonAsync<List<DashboardAnnouncementItemVm>>(AnnPath, ct)
-                            ?? new List<DashboardAnnouncementItemVm>();
+        var announcements = await Api.GetFromJsonAsync<List<AnnouncementViewModel>>(AnnPath, ct)
+                            ?? new List<AnnouncementViewModel>();
 
         var vm = new DashboardIndexVm
         {
