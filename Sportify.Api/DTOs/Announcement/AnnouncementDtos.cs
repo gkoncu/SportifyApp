@@ -6,7 +6,8 @@ public sealed class AnnouncementListDto
     public string Title { get; set; } = "";
     public bool IsActive { get; set; }
     public int? ClassId { get; set; }
-    public DateTime CreatedAt { get; set; } // Entity.Date’ten map’lenecek
+    public string? ClassName { get; set; }
+    public DateTime CreatedAt { get; set; } // Entity.Date’ten map’lenir
 }
 
 public sealed class AnnouncementDetailDto
@@ -16,7 +17,7 @@ public sealed class AnnouncementDetailDto
     public string Content { get; set; } = "";
     public bool IsActive { get; set; }
     public int? ClassId { get; set; }
-    public DateTime CreatedAt { get; set; } // Entity.Date’ten map’lenecek
+    public DateTime CreatedAt { get; set; } // Entity.Date’ten map’lenir
 }
 
 public sealed class AnnouncementCreateDto
