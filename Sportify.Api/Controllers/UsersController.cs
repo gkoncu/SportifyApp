@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.User;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
 using System.Security.Claims;
 
@@ -16,22 +17,15 @@ public sealed class UsersController : ControllerBase
     private readonly AppDbContext _db;
     public UsersController(AppDbContext db) { _db = db; }
 
-    private bool IsCoach() => User.IsInRole(RoleNames.Coach);
-    private Guid? CurrentUserId()
-    {
-        var s = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(s, out var g) ? g : (Guid?)null;
-    }
-
     [HttpGet("by-class/{classId:int}")]
     public async Task<ActionResult<List<UserMiniDto>>> GetByClass(int classId, CancellationToken ct)
     {
         var cls = await _db.Classes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == classId, ct);
         if (cls is null) return NotFound();
 
-        if (IsCoach())
+        if (User.IsCoach())
         {
-            var me = CurrentUserId();
+            var me = User.GetUserId();
             if (me is null) return Forbid();
             if (cls.CoachId != me) return Forbid();
         }
