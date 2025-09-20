@@ -1,7 +1,6 @@
 ﻿@model Sportify.WebMVC.Controllers.ClassDetailsVm
 @{
     ViewData["Title"] = "Sınıf Detayı";
-    var isAdmin = User.IsInRole("Admin");
 }
 
 <h2 class="mb-3">@Model.Class.Name</h2>
@@ -27,13 +26,6 @@
         Ödemeleri Gör
     </a>
 
-    @if (isAdmin)
-    {
-        <a class="btn btn-outline-danger"
-           asp-controller="Classes" asp-action="Delete" asp-route-id="@Model.Class.Id">
-            Sil (Admin)
-        </a>
-    }
 </div>
 
 <h5>Öğrenciler</h5>
