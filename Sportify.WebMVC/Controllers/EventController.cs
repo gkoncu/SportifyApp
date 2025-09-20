@@ -1,9 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Json;
 using Sportify.Shared.Constants;
 using Sportify.WebMVC.Infrastructure;
-using Sportify.WebMVC.Models;
+using Sportify.WebMVC.Models.Event;
 
 namespace Sportify.WebMVC.Controllers;
 

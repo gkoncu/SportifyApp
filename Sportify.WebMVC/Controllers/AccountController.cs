@@ -64,4 +64,14 @@ public sealed class AccountController(IHttpClientFactory http) : Controller
         Response.Cookies.Delete("access_token");
         return RedirectToAction(nameof(Login));
     }
+
+    [AllowAnonymous]
+
+    [HttpGet("/Account/AccessDenied")]
+    public IActionResult AccessDenied(string? returnUrl = null)
+    {
+        ViewData["ReturnUrl"] = returnUrl;
+        return View();
+    }
+
 }

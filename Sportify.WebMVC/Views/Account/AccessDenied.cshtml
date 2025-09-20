@@ -1,0 +1,11 @@
+﻿@{
+    ViewData["Title"] = "Erişim Reddedildi";
+    var returnUrl = (string?)ViewData["ReturnUrl"];
+}
+<div class="alert alert-warning mt-3">
+    Bu sayfaya erişim yetkiniz yok.
+</div>
+@if (!string.IsNullOrWhiteSpace(returnUrl))
+{
+    <a class="btn btn-primary mt-2" href="@returnUrl">Geri dön</a>
+}

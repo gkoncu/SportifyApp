@@ -1,12 +1,5 @@
 ﻿namespace Sportify.WebMVC.Models.Attendance;
 
-public sealed class StudentMiniVm
-{
-    public int Id { get; set; }
-    public string DisplayName { get; set; } = "";
-    public int? ClassId { get; set; }
-}
-
 public sealed class AttendanceRowVm
 {
     public int StudentId { get; set; }
