@@ -54,18 +54,6 @@ public sealed class AnnouncementController : ControllerBase
         return Ok(list);
     }
 
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<AnnouncementListDto>>> GetAll(CancellationToken ct)
-    {
-        var list = await _db.Announcements
-            .AsNoTracking()
-            .OrderByDescending(a => a.Id)
-            .ProjectTo<AnnouncementListDto>(_mapper.ConfigurationProvider)
-            .ToListAsync(ct);
-
-        return Ok(list);
-    }
-
     [HttpGet("{id:int}")]
     public async Task<ActionResult<AnnouncementDetailDto>> GetById(int id, CancellationToken ct)
     {
