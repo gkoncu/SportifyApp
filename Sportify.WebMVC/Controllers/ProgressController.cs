@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Sportify.Infrastructure.Auth;
 using Sportify.Shared.Constants;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
@@ -8,7 +9,7 @@ using System.Net.Http.Json;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = RoleNames.Admin)]
+[Authorize(Policy = Policies.AdminOrCoach)]
 public sealed class ProgressController(IHttpClientFactory http)
     : BaseController(http)
 {

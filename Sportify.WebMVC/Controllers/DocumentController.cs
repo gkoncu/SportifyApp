@@ -1,13 +1,14 @@
 ﻿using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Infrastructure.Auth;
 using Sportify.Shared.Constants;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = RoleNames.Admin)]
+[Authorize(Policy = Policies.AdminOrCoach)]
 public sealed class DocumentController(IHttpClientFactory http, ILogger<DocumentController> logger)
     : BaseController(http, logger)
 {

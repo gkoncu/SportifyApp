@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Infrastructure.Auth;
 using Sportify.Shared.Constants;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
@@ -7,7 +8,7 @@ using System.Net.Http.Json;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = RoleNames.Admin)]
+[Authorize(Policy = Policies.AdminOrCoach)]
 public sealed class MatchController(IHttpClientFactory http, ILogger<MatchController> logger)
     : BaseController(http, logger)
 {
