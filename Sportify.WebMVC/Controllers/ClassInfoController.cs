@@ -8,7 +8,8 @@ using Sportify.Shared.Constants;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = RoleNames.Admin + RoleNames.Coach)]
+[Authorize(Roles = RoleNames.Admin + " ," +
+    RoleNames.Coach)]
 public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassInfoController> logger)
     : BaseController(http, logger)
 {
