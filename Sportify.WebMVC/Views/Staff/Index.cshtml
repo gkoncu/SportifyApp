@@ -1,0 +1,36 @@
+﻿@model List<Sportify.WebMVC.Models.AccountListItemVm>
+@{
+    ViewData["Title"] = "Kulübüm · Koçlar";
+}
+<h2 class="mb-3">Koçlar</h2>
+
+@if (Model?.Any() == true)
+{
+    <div class="row g-3">
+        @foreach (var c in Model)
+        {
+            <div class="col-md-4">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex">
+                        <img src="@(c.PhotoUrl ?? "/img/avatar-coach.svg")" alt="coach" class="me-3" style="width:48px;height:48px;border-radius:50%;" />
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">@c.Username</div>
+                            <div class="text-muted small">@c.Email</div>
+                            @if (!string.IsNullOrWhiteSpace(c.PhoneNumber))
+                            {
+                                <div class="text-muted small">@c.PhoneNumber</div>
+                            }
+                        </div>
+                        <div class="ms-auto">
+                            <a class="btn btn-sm btn-primary" asp-action="Coach" asp-route-id="@c.Id">Detay</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="alert alert-info">Henüz koç bulunmuyor.</div>
+}

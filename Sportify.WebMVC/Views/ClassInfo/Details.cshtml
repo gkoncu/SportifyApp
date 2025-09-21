@@ -3,7 +3,30 @@
     ViewData["Title"] = "Sınıf Detayı";
 }
 
-<h2 class="mb-3">@Model.Class.Name</h2>
+<h2 class="mb-1">@Model.Class.Name</h2>
+<div class="mb-3 text-muted">
+    @if (Model.Class.CoachId is Guid cid)
+    {
+        <span>
+            Koç:
+            <a asp-controller="Staff" asp-action="Coach" asp-route-id="@cid">
+                @((Model.Coach?.Username) ?? "Detay")
+            </a>
+        </span>
+    }
+    else
+    {
+        <span>Koç: (Atanmamış)</span>
+    }
+
+    @if (User.IsInRole("admin"))
+    {
+        <a class="btn btn-sm btn-outline-secondary ms-2"
+           asp-controller="ClassInfo" asp-action="AssignCoach" asp-route-id="@Model.Class.Id">
+            Koç Ata/Kaldır
+        </a>
+    }
+</div>
 
 <div class="row g-3 mb-3">
     <div class="col-md-3">
@@ -25,7 +48,6 @@
        asp-controller="Payment" asp-action="Index" asp-route-classId="@Model.Class.Id">
         Ödemeleri Gör
     </a>
-
 </div>
 
 <h5>Öğrenciler</h5>

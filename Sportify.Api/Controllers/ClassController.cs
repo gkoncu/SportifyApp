@@ -5,15 +5,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Class;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Shared.Constants;
-using System.Security.Claims;
 using Sportify.Infrastructure.Security;
+using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+[Authorize]
 public sealed class ClassController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -25,9 +24,8 @@ public sealed class ClassController : ControllerBase
         _mapper = mapper;
     }
 
-
-
     [HttpGet]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<List<ClassListDto>>> Get(CancellationToken ct)
     {
         var q = _db.Classes.AsNoTracking();
@@ -36,7 +34,6 @@ public sealed class ClassController : ControllerBase
         {
             var me = User.GetUserId();
             if (me is null) return Forbid();
-
             q = q.Where(c => c.CoachId == me);
         }
 
@@ -49,6 +46,7 @@ public sealed class ClassController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<ClassDetailDto>> GetById(int id, CancellationToken ct)
     {
         var q = _db.Classes.AsNoTracking().Where(c => c.Id == id);
@@ -60,11 +58,39 @@ public sealed class ClassController : ControllerBase
             q = q.Where(c => c.CoachId == me);
         }
 
-        var dto = await q.ProjectTo<ClassDetailDto>(_mapper.ConfigurationProvider).FirstOrDefaultAsync(ct);
-        if (dto is null)
-            return NotFound();
+        var dto = await q
+            .ProjectTo<ClassDetailDto>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync(ct);
 
+        if (dto is null) return NotFound();
         return Ok(dto);
+    }
+
+    [HttpGet("by-coach/{coachId:guid}")]
+    public async Task<ActionResult<List<ClassListDto>>> GetByCoach(Guid coachId, CancellationToken ct)
+    {
+        var list = await _db.Classes
+            .AsNoTracking()
+            .Where(c => c.CoachId == coachId)
+            .OrderBy(c => c.Name)
+            .ProjectTo<ClassListDto>(_mapper.ConfigurationProvider)
+            .ToListAsync(ct);
+
+        return Ok(list);
+    }
+
+    [HttpGet("unassigned")]
+    [Authorize(Roles = RoleNames.Admin)]
+    public async Task<ActionResult<List<ClassListDto>>> GetUnassigned(CancellationToken ct)
+    {
+        var list = await _db.Classes
+            .AsNoTracking()
+            .Where(c => c.CoachId == null)
+            .OrderBy(c => c.Name)
+            .ProjectTo<ClassListDto>(_mapper.ConfigurationProvider)
+            .ToListAsync(ct);
+
+        return Ok(list);
     }
 
     [HttpPost]
@@ -91,6 +117,18 @@ public sealed class ClassController : ControllerBase
         return NoContent();
     }
 
+    [HttpPut("{id:int}/coach")]
+    [Authorize(Roles = RoleNames.Admin)]
+    public async Task<IActionResult> AssignCoach(int id, [FromBody] AssignCoachRequest body, CancellationToken ct)
+    {
+        var entity = await _db.Classes.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
+
+        entity.CoachId = body.CoachId;
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpDelete("{id:int}")]
     [Authorize(Roles = RoleNames.Admin)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
@@ -102,4 +140,9 @@ public sealed class ClassController : ControllerBase
         await _db.SaveChangesAsync(ct);
         return NoContent();
     }
+}
+
+public sealed class AssignCoachRequest
+{
+    public Guid? CoachId { get; set; }
 }
