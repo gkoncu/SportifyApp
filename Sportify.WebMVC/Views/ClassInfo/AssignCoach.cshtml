@@ -1,0 +1,27 @@
+﻿@model Sportify.WebMVC.Controllers.AssignCoachVm
+@{
+    ViewData["Title"] = "Koç Ata/Kaldır";
+}
+<h2 class="mb-3">Koç Ata/Kaldır</h2>
+
+<form method="post" asp-action="AssignCoach">
+    <input type="hidden" asp-for="ClassId" />
+
+    <div class="mb-3">
+        <label class="form-label">Koç</label>
+        <select class="form-select" asp-for="SelectedCoachId">
+            <option value="">(Koç kaldır)</option>
+            @foreach (var c in Model.Coaches)
+            {
+                <option value="@c.Id" selected="@(Model.CurrentCoachId == c.Id)">
+                    @c.Username (@c.Email)
+                </option>
+            }
+        </select>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+        <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.ClassId">Geri</a>
+    </div>
+</form>
