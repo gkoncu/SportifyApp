@@ -62,6 +62,7 @@ public sealed class ClassDetailsVm
 {
     public ClassViewModel Class { get; set; } = new();
     public List<StudentMiniVm> Students { get; set; } = new();
+    public AccountDetailVm? Coach { get; set; }
 }
 
 public sealed class StudentMiniVm
