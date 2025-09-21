@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Sportify.Api.DTOs.Auth;
 using Sportify.Api.Identity;
+using Sportify.Infrastructure.Auth;
 using Sportify.Shared.Constants;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -37,7 +38,7 @@ namespace Sportify.Api.Controllers
         //}
 
         [HttpPost("register")]
-        [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+        [Authorize(Policy = Policies.AdminOrCoach)]
         public async Task<ActionResult<RegisterResult>> Register([FromBody] RegisterRequest request, CancellationToken ct)
         {
             if (!ModelState.IsValid)
@@ -51,62 +52,43 @@ namespace Sportify.Api.Controllers
                 return BadRequest(new { error = "Desteklenmeyen rol. (admin|coach|student)" });
 
             if (callerIsCoach && targetRole is not RoleNames.Student)
-                return Forbid(); // Coach sadece student oluşturabilir
-
-            // E-mail & Telefon benzersiz olmalı
-            var emailExists = await _userManager.Users.AnyAsync(u => u.Email == request.Email, ct);
-            if (emailExists) return Conflict(new { error = "Bu e-posta zaten kayıtlı." });
+                return Forbid();
 
             var phoneExists = await _userManager.Users.AnyAsync(u => u.PhoneNumber == request.PhoneNumber, ct);
-            if (phoneExists) return Conflict(new { error = "Bu telefon numarası zaten kayıtlı." });
-
-            // Username otomatik: email'in '@' öncesi
-            var at = request.Email.IndexOf('@');
-            var userName = at > 0 ? request.Email[..at] : request.Email;
-
-            // Benzersiz olması için gerekirse suffix'le
-            var finalUserName = userName;
-            var suffix = 1;
-            while (await _userManager.FindByNameAsync(finalUserName) is not null)
-                finalUserName = $"{userName}{suffix++}";
+            if (phoneExists)
+                return Conflict(new { error = "Bu telefon numarası zaten kayıtlı." });
 
             var user = new ApplicationUser
             {
                 Id = Guid.NewGuid(),
                 Email = request.Email,
                 PhoneNumber = request.PhoneNumber,
-                UserName = finalUserName,
+                UserName = request.Email,
                 EmailConfirmed = false,
                 PhoneNumberConfirmed = false
             };
 
             var createRes = await _userManager.CreateAsync(user, request.Password);
             if (!createRes.Succeeded)
-            {
-                var msg = string.Join("; ", createRes.Errors.Select(e => e.Description));
-                return BadRequest(new { error = msg });
-            }
+                return BadRequest(new { error = string.Join("; ", createRes.Errors.Select(e => e.Description)) });
 
             var roleRes = await _userManager.AddToRoleAsync(user, targetRole);
             if (!roleRes.Succeeded)
             {
-                await _userManager.DeleteAsync(user); // temizlik
-                var msg = string.Join("; ", roleRes.Errors.Select(e => e.Description));
-                return BadRequest(new { error = msg });
+                await _userManager.DeleteAsync(user);
+                return BadRequest(new { error = string.Join("; ", roleRes.Errors.Select(e => e.Description)) });
             }
 
-            var result = new RegisterResult
+            return Created(string.Empty, new RegisterResult
             {
                 Id = user.Id,
                 Email = user.Email ?? "",
                 PhoneNumber = user.PhoneNumber ?? "",
                 Role = targetRole,
                 Username = user.UserName ?? ""
-            };
-
-            // CreatedAt yerine sade 201 de olur; burada 201 + gövde dönüyoruz
-            return Created(string.Empty, result);
+            });
         }
+
 
 
         [HttpPost("login")]
