@@ -25,7 +25,18 @@ public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassIn
         var students = await Api.GetFromJsonAsync<List<StudentMiniVm>>($"{UsersByClassPath}/{id}", ct)
                        ?? new List<StudentMiniVm>();
 
-        var vm = new ClassDetailsVm { Class = cls, Students = students };
+        AccountDetailVm? coach = null;
+        if (cls.CoachId is Guid cid)
+        {
+            coach = await Api.GetFromJsonAsync<AccountDetailVm>($"{AccountsPath}/{cid}", ct);
+        }
+
+        var vm = new ClassDetailsVm
+        {
+            Class = cls,
+            Students = students,
+            Coach = coach
+        };
         return View(vm);
     }
 
@@ -36,7 +47,7 @@ public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassIn
         var cls = await Api.GetFromJsonAsync<ClassViewModel>($"{ClassesPath}/{id}", ct);
         if (cls is null) return NotFound();
 
-        var coaches = await Api.GetFromJsonAsync<List<AccountListItemVm>>($"{AccountsPath}?role={RoleNames.Coach}", ct)
+        var coaches = await Api.GetFromJsonAsync<List<AccountListItemVm>>($"/api/Accounts?role={RoleNames.Coach}", ct)
                       ?? new List<AccountListItemVm>();
 
         return View(new AssignCoachVm
@@ -62,6 +73,7 @@ public sealed class ClassDetailsVm
 {
     public ClassViewModel Class { get; set; } = new();
     public List<StudentMiniVm> Students { get; set; } = new();
+
     public AccountDetailVm? Coach { get; set; }
 }
 

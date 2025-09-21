@@ -7,14 +7,18 @@
 <div class="mb-3 text-muted">
     @if (Model.Class.CoachId is Guid cid)
     {
-        <span>Koç: <a asp-controller="Staff" asp-action="Coach" asp-route-id="@cid">Detay</a></span>
+        <span>
+            Koç:
+            <a asp-controller="Staff" asp-action="Coach" asp-route-id="@cid">
+                @((Model.Coach?.Username) ?? "Detay")
+            </a>
+        </span>
     }
     else
     {
         <span>Koç: (Atanmamış)</span>
     }
 
-    @* Admin için atama/kaldırma *@
     @if (User.IsInRole("admin"))
     {
         <a class="btn btn-sm btn-outline-secondary ms-2"
