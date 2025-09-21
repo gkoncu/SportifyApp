@@ -39,7 +39,7 @@ public sealed class ClassController : ControllerBase
 
         var list = await q
             .OrderBy(c => c.Name)
-            .ProjectTo<ClassListDto>(AutoMapperConfig.Config)
+            .ProjectTo<ClassListDto>(_mapper.ConfigurationProvider)
             .ToListAsync(ct);
 
         return Ok(list);
@@ -58,9 +58,11 @@ public sealed class ClassController : ControllerBase
             q = q.Where(c => c.CoachId == me);
         }
 
-        var dto = await q.ProjectTo<ClassDetailDto>(AutoMapperConfig.Config).FirstOrDefaultAsync(ct);
-        if (dto is null) return NotFound();
+        var dto = await q
+            .ProjectTo<ClassDetailDto>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync(ct);
 
+        if (dto is null) return NotFound();
         return Ok(dto);
     }
 
@@ -71,7 +73,7 @@ public sealed class ClassController : ControllerBase
             .AsNoTracking()
             .Where(c => c.CoachId == coachId)
             .OrderBy(c => c.Name)
-            .ProjectTo<ClassListDto>(AutoMapperConfig.Config)
+            .ProjectTo<ClassListDto>(_mapper.ConfigurationProvider)
             .ToListAsync(ct);
 
         return Ok(list);
@@ -85,7 +87,7 @@ public sealed class ClassController : ControllerBase
             .AsNoTracking()
             .Where(c => c.CoachId == null)
             .OrderBy(c => c.Name)
-            .ProjectTo<ClassListDto>(AutoMapperConfig.Config)
+            .ProjectTo<ClassListDto>(_mapper.ConfigurationProvider)
             .ToListAsync(ct);
 
         return Ok(list);
@@ -143,11 +145,4 @@ public sealed class ClassController : ControllerBase
 public sealed class AssignCoachRequest
 {
     public Guid? CoachId { get; set; }
-}
-
-static class AutoMapperConfig
-{
-    public static AutoMapper.IConfigurationProvider Config => Mapper.Instance.ConfigurationProvider;
-    private static AutoMapper.IMapper? _mapper;
-    private static AutoMapper.IMapper Mapper => _mapper ??= new AutoMapper.Mapper(new AutoMapper.MapperConfiguration(cfg => { }));
 }

@@ -70,18 +70,3 @@ public sealed class StudentMiniVm
     public string DisplayName { get; set; } = "(Ad belirtilmemiş)";
     public string? Email { get; set; }
 }
-
-public sealed class AssignCoachVm
-{
-    public int ClassId { get; set; }
-    public Guid? CurrentCoachId { get; set; }
-    public Guid? SelectedCoachId { get; set; }
-    public List<AccountListItemVm> Coaches { get; set; } = new();
-}
-
-public sealed class AccountListItemVm
-{
-    public Guid Id { get; set; }
-    public string Username { get; set; } = "";
-    public string Email { get; set; } = "";
-}
