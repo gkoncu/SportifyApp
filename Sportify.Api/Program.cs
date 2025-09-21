@@ -12,6 +12,8 @@ using Sportify.Infrastructure.Persistence;
 using System.Security.Claims;
 using System.Text;
 using AutoMapper;
+using Sportify.Infrastructure.Auth;
+using Sportify.Shared.Constants;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,7 +34,9 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => 
+options.AddPolicy(Policies.AdminOrCoach, policy => 
+policy.RequireRole(RoleNames.Admin, RoleNames.Coach)));
 
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
