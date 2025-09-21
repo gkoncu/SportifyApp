@@ -1,4 +1,6 @@
-﻿namespace Sportify.Api.DTOs.Auth
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Sportify.Api.DTOs.Auth
 {
     public class AuthResponse
     {
@@ -12,8 +14,24 @@
     }
     public class RegisterRequest
     {
-        public string Email { get; set; } = null!;
-        public string PhoneNumber { get; set; } = null!;
-        public string Password { get; set; } = null!;
+        [Required, EmailAddress]
+        public string Email { get; set; } = "";
+
+        [Required, Phone]
+        public string PhoneNumber { get; set; } = "";
+
+        [Required, MinLength(6)]
+        public string Password { get; set; } = "";
+
+        [Required]
+        public string Role { get; set; } = "";
+    }
+    public sealed class RegisterResult
+    {
+        public Guid Id { get; set; }
+        public string Email { get; set; } = "";
+        public string PhoneNumber { get; set; } = "";
+        public string Role { get; set; } = "";
+        public string Username { get; set; } = "";
     }
 }
