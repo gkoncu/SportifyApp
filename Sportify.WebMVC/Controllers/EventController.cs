@@ -1,12 +1,13 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Infrastructure.Auth;
 using Sportify.Shared.Constants;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models.Event;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = RoleNames.Admin)]
+[Authorize(Policy = Policies.AdminOrCoach)]
 public sealed class EventController(IHttpClientFactory http, ILogger<EventController> logger)
     : BaseController(http, logger)
 {

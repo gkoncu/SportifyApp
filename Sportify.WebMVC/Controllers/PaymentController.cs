@@ -3,10 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using System.Net.Http.Json;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
+using Sportify.Infrastructure.Auth;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = "admin")]
+[Authorize(Policy = Policies.AdminOrCoach)]
 public sealed class PaymentController(IHttpClientFactory http)
     : BaseController(http)
 {

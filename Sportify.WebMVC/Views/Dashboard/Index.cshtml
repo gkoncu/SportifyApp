@@ -1,12 +1,7 @@
 ﻿@model Sportify.WebMVC.Models.DashboardIndexVm
 @{
     ViewData["Title"] = "Panel";
-    var fullName = Model?.Profile?.Username ?? "Kullanıcı";
-    var role = Model?.Profile?.Role ?? "-";
 }
-
-<h2 class="mb-2">Merhaba, @fullName</h2>
-<p class="text-muted mb-4">Rolünüz: <strong>@role</strong></p>
 
 <div class="row g-3 mb-4">
     <div class="col-md-4">
@@ -45,6 +40,7 @@
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
                         <h5 class="card-title mb-1">@c.Name</h5>
+                        <div class="text-muted small mb-2">Öğrenci: @c.StudentCount</div>
                         <a class="btn btn-primary mt-auto"
                            asp-controller="ClassInfo" asp-action="Details" asp-route-id="@c.Id">
                             Detay
@@ -71,17 +67,13 @@ else
                     <strong>@a.Title</strong>
                     @if (a.ClassId is int cid)
                     {
-                        <span class="badge bg-secondary ms-2">Sınıf #@cid</span>
+                        <span class="badge bg-secondary ms-2">@a.ClassName ?? $"Sınıf #{cid}"</span>
                     }
                     else
                     {
                         <span class="badge bg-info ms-2">Genel</span>
                     }
                 </div>
-                @if (!string.IsNullOrWhiteSpace(a.Content))
-                {
-                    <div class="text-muted small mt-1">@a.Content</div>
-                }
             </div>
         }
     </div>

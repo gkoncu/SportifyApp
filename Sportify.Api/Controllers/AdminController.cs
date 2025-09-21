@@ -10,21 +10,6 @@ namespace Sportify.Api.Controllers
     [Authorize]
     public class AdminController : ControllerBase
     {
-        [HttpGet("dashboard")]
-        public IActionResult GetDashboard()
-        {
-            return Ok(new
-            {
-                message = "Admin dashboard verileri",
-                stats = new
-                {
-                    users = 124,
-                    matches = 23,
-                    pendingPayments = 7
-                }
-            });
-        }
-
         [Authorize(Roles = RoleNames.Admin)]
         [HttpGet("test-admin")]
         public IActionResult AdminTest()
@@ -37,6 +22,13 @@ namespace Sportify.Api.Controllers
         public IActionResult CoachTest()
         {
             return Ok("Bu sadece coach'lara özel bir test endpoint'idir.");
+        }
+
+        [Authorize(Roles = RoleNames.Student)]
+        [HttpGet("test-student")]
+        public IActionResult StudentTest()
+        {
+            return Ok("Bu sadece student'lara özel bir test endpoint'idir.");
         }
     }
 }

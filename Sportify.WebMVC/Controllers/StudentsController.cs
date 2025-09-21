@@ -1,11 +1,12 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Infrastructure.Auth;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = "admin")]
+[Authorize(Policy = Policies.AdminOrCoach)]
 public sealed class StudentsController(IHttpClientFactory http, ILogger<StudentsController> logger)
     : BaseController(http, logger)
 {

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Infrastructure.Auth;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 using Sportify.WebMVC.Models.Attendance;
@@ -7,7 +8,7 @@ using System.Net.Http.Json;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Roles = "admin,teacher")]
+[Authorize(Policy = Policies.AdminOrCoach)]
 public sealed class AttendanceController(IHttpClientFactory http, ILogger<AttendanceController> logger)
     : BaseController(http, logger)
 {
