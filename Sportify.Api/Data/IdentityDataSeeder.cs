@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Sportify.Api.Identity;
+using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Data
 {
@@ -9,7 +10,7 @@ namespace Sportify.Api.Data
             RoleManager<IdentityRole<Guid>> roleManager,
             UserManager<ApplicationUser> userManager)
         {
-            var roles = new[] { "admin", "coach", "student" };
+            var roles = new[] { RoleNames.Admin, RoleNames.Coach, RoleNames.Student };
 
             foreach (var role in roles)
             {
@@ -24,7 +25,8 @@ namespace Sportify.Api.Data
                 var user = new ApplicationUser
                 {
                     UserName = "admin",
-                    Email = adminEmail
+                    Email = adminEmail,
+                    PhoneNumber = "+900000000000"
                 };
 
                 var result = await userManager.CreateAsync(user, "Admin123!");
