@@ -13,6 +13,7 @@ public sealed class StaffController(IHttpClientFactory http, ILogger<StaffContro
 {
     private const string AccountsPath = "/api/Accounts";
     private const string ClassesPath = "/api/Class";
+    private const string AuthPath = "/api/Auth";
 
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -51,6 +52,42 @@ public sealed class StaffController(IHttpClientFactory http, ILogger<StaffContro
         var resp = await Api.PutAsJsonAsync($"/api/Class/{classId}/coach", new { coachId = id }, ct);
         if (!resp.IsSuccessStatusCode) return BadRequest();
         return RedirectToAction(nameof(Coach), new { id });
+    }
+
+    [HttpGet]
+    [Authorize(Roles = RoleNames.Admin)]
+    public IActionResult CreateCoach()
+    {
+        return View(new CreateCoachVm());
+    }
+
+    [HttpPost]
+    [Authorize(Roles = RoleNames.Admin)]
+    public async Task<IActionResult> CreateCoach(CreateCoachVm vm, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return View(vm);
+
+        var body = new
+        {
+            email = vm.Email,
+            phoneNumber = vm.PhoneNumber,
+            password = vm.Password,
+            role = RoleNames.Coach
+        };
+
+        var resp = await Api.PostAsJsonAsync($"{AuthPath}/register", body, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var txt = await resp.Content.ReadAsStringAsync(ct);
+            ModelState.AddModelError(string.Empty, string.IsNullOrWhiteSpace(txt) ? "Koç oluşturulamadı." : txt);
+            return View(vm);
+        }
+
+        var ok = await resp.Content.ReadFromJsonAsync<RegisterResultVm>(cancellationToken: ct);
+        if (ok is null) return RedirectToAction(nameof(Index));
+
+        return RedirectToAction(nameof(Coach), new { id = ok.Id });
     }
 }
 
