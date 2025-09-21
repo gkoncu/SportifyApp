@@ -9,7 +9,7 @@ namespace Sportify.Api.Data
             RoleManager<IdentityRole<Guid>> roleManager,
             UserManager<ApplicationUser> userManager)
         {
-            var roles = new[] { "admin", "user" };
+            var roles = new[] { "admin", "coach", "student" };
 
             foreach (var role in roles)
             {
