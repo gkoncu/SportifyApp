@@ -2,7 +2,13 @@
 @{
     ViewData["Title"] = "Kulübüm · Koçlar";
 }
-<h2 class="mb-3">Koçlar</h2>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Koçlar</h2>
+    @if (User.IsInRole("admin"))
+    {
+        <a class="btn btn-success" asp-action="CreateCoach">Yeni Koç</a>
+    }
+</div>
 
 @if (Model?.Any() == true)
 {
