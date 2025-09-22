@@ -5,7 +5,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="mb-0">Adminler</h2>
     <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Index">Koçlar</a>
+        <a class="btn btn-outline-secondary" asp-action="Coaches">Koçlar</a>
         @if (User.IsInRole("admin"))
         {
             <a class="btn btn-success" asp-action="CreateAdmin">Yeni Admin</a>
