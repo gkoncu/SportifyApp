@@ -1,0 +1,39 @@
+﻿@model Sportify.WebMVC.Models.CreateCoachVm
+@{
+    ViewData["Title"] = "Yeni Koç";
+}
+<h2 class="mb-3">Yeni Koç</h2>
+
+<form method="post" asp-action="CreateCoach" class="row g-3">
+    <div class="col-md-4">
+        <label class="form-label">E-posta</label>
+        <input type="email" class="form-control" asp-for="Email" required />
+        <span class="text-danger" asp-validation-for="Email"></span>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Telefon</label>
+        <input class="form-control" asp-for="PhoneNumber" required />
+        <span class="text-danger" asp-validation-for="PhoneNumber"></span>
+    </div>
+    <div class="col-md-4"></div>
+
+    <div class="col-md-4">
+        <label class="form-label">Parola</label>
+        <input type="password" class="form-control" asp-for="Password" required />
+        <span class="text-danger" asp-validation-for="Password"></span>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Parola (Tekrar)</label>
+        <input type="password" class="form-control" asp-for="PasswordConfirm" required />
+        <span class="text-danger" asp-validation-for="PasswordConfirm"></span>
+    </div>
+
+    <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Oluştur</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Geri</a>
+    </div>
+
+    <div class="col-12">
+        <div asp-validation-summary="All" class="text-danger"></div>
+    </div>
+</form>
