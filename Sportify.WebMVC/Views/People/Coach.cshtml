@@ -1,0 +1,65 @@
+﻿@model Sportify.WebMVC.Models.CoachDetailPageVm
+@{
+    ViewData["Title"] = "Koç Detayı";
+}
+<h2 class="mb-3">Koç: @Model.Coach.Username</h2>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <img src="@(Model.Coach.PhotoUrl ?? "/img/avatar-coach.svg")" alt="coach" class="mb-3" style="width:72px;height:72px;border-radius:50%;" />
+                <div class="fw-semibold">@Model.Coach.Username</div>
+                <div class="text-muted small">@Model.Coach.Email</div>
+                @if (!string.IsNullOrWhiteSpace(Model.Coach.PhoneNumber))
+                {
+                    <div class="text-muted small">@Model.Coach.PhoneNumber</div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="mb-3">Atanmış Sınıflar</h5>
+                @if (Model.Classes?.Any() == true)
+                {
+                    <div class="list-group">
+                        @foreach (var cls in Model.Classes)
+                        {
+                            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                               asp-controller="ClassInfo" asp-action="Details" asp-route-id="@cls.Id">
+                                <span>@cls.Name</span>
+                                <span class="badge bg-secondary">Öğrenci: @cls.StudentCount</span>
+                            </a>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-light border">Bu koça atanmış sınıf yok.</div>
+                }
+
+                @if (User.IsInRole("admin"))
+                {
+                    <hr />
+                    <form asp-action="AssignClassToCoach" method="post" class="row g-2">
+                        <input type="hidden" name="id" value="@Model.Coach.Id" />
+                        <div class="col-md-8">
+                            <select name="classId" class="form-select" required>
+                                <option value="">Boş sınıf seçin…</option>
+                                @foreach (var u in Model.Unassigned)
+                                {
+                                    <option value="@u.Id">@u.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-grid">
+                            <button type="submit" class="btn btn-success">Sınıf Ata</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>
