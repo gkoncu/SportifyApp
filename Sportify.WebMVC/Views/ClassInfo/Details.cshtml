@@ -25,6 +25,13 @@
            asp-controller="ClassInfo" asp-action="AssignCoach" asp-route-id="@Model.Class.Id">
             Koç Ata/Kaldır
         </a>
+
+        <a asp-controller="People"
+           asp-action="CreateStudent"
+           asp-route-classId="@Model.Class.Id"
+           class="btn btn-sm btn-success">
+            Öğrenci Ekle
+        </a>
     }
 </div>
 
