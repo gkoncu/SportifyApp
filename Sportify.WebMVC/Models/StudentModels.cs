@@ -29,6 +29,7 @@ namespace Sportify.WebMVC.Models
 
     public sealed class CreateStudentVm
     {
+        // Identity
         [Required, EmailAddress]
         public string Email { get; set; } = "";
 
@@ -42,18 +43,26 @@ namespace Sportify.WebMVC.Models
         public string ConfirmPassword { get; set; } = "";
 
         [Required]
-        public string StudentName { get; set; } = "";
+        public string FirstName { get; set; } = "";
+
+        [Required]
+        public string LastName { get; set; } = "";
 
         [Range(1, 100)]
-        public int StudentAge { get; set; } = 7;
+        public int StudentAge { get; set; } = 15;
 
-        public string Team { get; set; } = "";
+        public string? Team { get; set; }
 
         [Required]
         public string Address { get; set; } = "";
 
         public string? FatherName { get; set; }
+        [Phone] public string? FatherPhone { get; set; }
+        [EmailAddress] public string? FatherEmail { get; set; }
+
         public string? MotherName { get; set; }
+        [Phone] public string? MotherPhone { get; set; }
+        [EmailAddress] public string? MotherEmail { get; set; }
 
         [Required]
         public int? SelectedClassId { get; set; }

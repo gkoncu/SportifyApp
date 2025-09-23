@@ -226,18 +226,25 @@ namespace Sportify.WebMVC.Controllers
 
             try
             {
+                var fullName = $"{vm.FirstName?.Trim()} {vm.LastName?.Trim()}".Trim();
+
                 var domainStudentPayload = new
                 {
                     Username = vm.Email.Split('@')[0],
                     Email = vm.Email,
                     Phone = vm.PhoneNumber,
                     Address = vm.Address,
-                    Team = vm.Team ?? "",                       
-                    StudentName = vm.StudentName,
+                    Team = vm.Team ?? "",
+
+                    StudentName = fullName,
                     StudentAge = vm.StudentAge,
-                    FatherName = vm.FatherName ?? "",            
-                    MotherName = vm.MotherName ?? "",            
-                    PasswordHash = ""                            
+
+                    FatherName = vm.FatherName,
+                    FatherPhone = vm.FatherPhone,
+                    FatherEmail = vm.FatherEmail,
+                    MotherName = vm.MotherName,
+                    MotherPhone = vm.MotherPhone,
+                    MotherEmail = vm.MotherEmail
                 };
 
                 using var createResp = await Api.PostAsJsonAsync($"{UserApi}/create-student", domainStudentPayload, ct);

@@ -10,7 +10,7 @@
         <span>
             Koç:
             <a asp-controller="People" asp-action="Coach" asp-route-id="@cid">
-                @((Model.Coach?.Username) ?? "Detay")
+                @((Model.Coach?.Email) ?? "Detay")
             </a>
         </span>
     }
