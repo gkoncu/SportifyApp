@@ -5,6 +5,9 @@ using Sportify.WebMVC.Infrastructure;
 using Sportify.Shared.Constants;
 using Sportify.WebMVC.Models;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Identity;
+using System.Net;
+using System.Numerics;
 
 namespace Sportify.WebMVC.Controllers
 {
@@ -229,11 +232,12 @@ namespace Sportify.WebMVC.Controllers
                     Email = vm.Email,
                     Phone = vm.PhoneNumber,
                     Address = vm.Address,
-                    Team = vm.Team,
+                    Team = vm.Team ?? "",                       
                     StudentName = vm.StudentName,
                     StudentAge = vm.StudentAge,
-                    FatherName = vm.FatherName,
-                    MotherName = vm.MotherName,
+                    FatherName = vm.FatherName ?? "",            
+                    MotherName = vm.MotherName ?? "",            
+                    PasswordHash = ""                            
                 };
 
                 using var createResp = await Api.PostAsJsonAsync($"{UserApi}/create-student", domainStudentPayload, ct);
