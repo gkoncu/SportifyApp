@@ -67,11 +67,11 @@ public sealed class UsersController : ControllerBase
             StudentName = u.StudentName,
             StudentAge = u.StudentAge,
             FatherName = u.FatherName,
-            FatherPhone = u.FatherPhone,
-            FatherEmail = u.FatherEmail,
+            //FatherPhone = u.FatherPhone,
+            //FatherEmail = u.FatherEmail,
             MotherName = u.MotherName,
-            MotherPhone = u.MotherPhone,
-            MotherEmail = u.MotherEmail,
+            //MotherPhone = u.MotherPhone,
+            //MotherEmail = u.MotherEmail,
             ClassId = u.ClassId
         };
         return Ok(dto);
@@ -96,12 +96,12 @@ public sealed class UsersController : ControllerBase
         u.Address = req.Address ?? u.Address;
 
         u.FatherName = req.FatherName ?? u.FatherName;
-        u.FatherPhone = req.FatherPhone ?? u.FatherPhone;
-        u.FatherEmail = req.FatherEmail ?? u.FatherEmail;
+        //u.FatherPhone = req.FatherPhone ?? u.FatherPhone;
+        //u.FatherEmail = req.FatherEmail ?? u.FatherEmail;
 
         u.MotherName = req.MotherName ?? u.MotherName;
-        u.MotherPhone = req.MotherPhone ?? u.MotherPhone;
-        u.MotherEmail = req.MotherEmail ?? u.MotherEmail;
+        //u.MotherPhone = req.MotherPhone ?? u.MotherPhone;
+        //u.MotherEmail = req.MotherEmail ?? u.MotherEmail;
 
         await _db.SaveChangesAsync(ct);
         return NoContent();
