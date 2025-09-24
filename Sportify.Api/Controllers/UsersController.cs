@@ -50,4 +50,62 @@ public sealed class UsersController : ControllerBase
 
         return Ok(list);
     }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<UserDetailDto>> GetOne(int id, CancellationToken ct)
+    {
+        var u = await _db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (u is null) return NotFound();
+
+        var dto = new UserDetailDto
+        {
+            Id = u.Id,
+            Email = u.Email,
+            Phone = u.Phone,
+            Address = u.Address,
+            Team = u.Team,
+            StudentName = u.StudentName,
+            StudentAge = u.StudentAge,
+            FatherName = u.FatherName,
+            FatherPhone = u.FatherPhone,
+            FatherEmail = u.FatherEmail,
+            MotherName = u.MotherName,
+            MotherPhone = u.MotherPhone,
+            MotherEmail = u.MotherEmail,
+            ClassId = u.ClassId
+        };
+        return Ok(dto);
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateUserRequest req, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var u = await _db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (u is null) return NotFound();
+
+        var fullName = $"{req.FirstName?.Trim()} {req.LastName?.Trim()}".Trim();
+        if (string.IsNullOrWhiteSpace(fullName))
+            return BadRequest(new { error = "FirstName/LastName zorunlu." });
+
+        u.StudentName = fullName;
+        u.StudentAge = req.StudentAge;
+
+        u.Team = req.Team ?? "";
+        u.Address = req.Address ?? u.Address;
+
+        u.FatherName = req.FatherName ?? u.FatherName;
+        u.FatherPhone = req.FatherPhone ?? u.FatherPhone;
+        u.FatherEmail = req.FatherEmail ?? u.FatherEmail;
+
+        u.MotherName = req.MotherName ?? u.MotherName;
+        u.MotherPhone = req.MotherPhone ?? u.MotherPhone;
+        u.MotherEmail = req.MotherEmail ?? u.MotherEmail;
+
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+}
+
 }
