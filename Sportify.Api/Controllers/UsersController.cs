@@ -33,11 +33,17 @@ public sealed class UsersController : ControllerBase
         var list = await _db.Users
             .AsNoTracking()
             .Where(u => u.ClassId == classId)
-            .OrderBy(u => u.Username)
+            .OrderBy(u =>
+                !string.IsNullOrWhiteSpace(u.StudentName) ? u.StudentName :
+                !string.IsNullOrWhiteSpace(u.Email) ? u.Email :
+                                                            u.Username)
             .Select(u => new UserMiniDto
             {
                 Id = u.Id,
-                DisplayName = string.IsNullOrWhiteSpace(u.Username) ? u.Email : u.Username,
+                DisplayName =
+                    !string.IsNullOrWhiteSpace(u.StudentName) ? u.StudentName :
+                    !string.IsNullOrWhiteSpace(u.Email) ? u.Email :
+                                                                 "-",
                 ClassId = u.ClassId
             })
             .ToListAsync(ct);

@@ -1,0 +1,78 @@
+﻿@model Sportify.WebMVC.Models.CreateStudentVm
+@{
+    ViewData["Title"] = "Öğrenci Ekle";
+}
+
+<h4>Öğrenci Profili</h4>
+
+<div class="mb-3">
+    <label asp-for="FirstName" class="form-label"></label>
+    <input asp-for="FirstName" class="form-control" />
+    <span asp-validation-for="FirstName" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="LastName" class="form-label"></label>
+    <input asp-for="LastName" class="form-control" />
+    <span asp-validation-for="LastName" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="StudentAge" class="form-label"></label>
+    <input asp-for="StudentAge" class="form-control" type="number" min="1" />
+    <span asp-validation-for="StudentAge" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Team" class="form-label"></label>
+    <input asp-for="Team" class="form-control" />
+    <span asp-validation-for="Team" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Address" class="form-label"></label>
+    <input asp-for="Address" class="form-control" />
+    <span asp-validation-for="Address" class="text-danger"></span>
+</div>
+
+<h5>Veli İletişimleri</h5>
+<div class="row">
+    <div class="col-md-6">
+        <div class="mb-2">
+            <label asp-for="FatherName" class="form-label"></label>
+            <input asp-for="FatherName" class="form-control" />
+            <span asp-validation-for="FatherName" class="text-danger"></span>
+        </div>
+        <div class="mb-2">
+            <label asp-for="FatherPhone" class="form-label"></label>
+            <input asp-for="FatherPhone" class="form-control" />
+            <span asp-validation-for="FatherPhone" class="text-danger"></span>
+        </div>
+        <div class="mb-2">
+            <label asp-for="FatherEmail" class="form-label"></label>
+            <input asp-for="FatherEmail" class="form-control" />
+            <span asp-validation-for="FatherEmail" class="text-danger"></span>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="mb-2">
+            <label asp-for="MotherName" class="form-label"></label>
+            <input asp-for="MotherName" class="form-control" />
+            <span asp-validation-for="MotherName" class="text-danger"></span>
+        </div>
+        <div class="mb-2">
+            <label asp-for="MotherPhone" class="form-label"></label>
+            <input asp-for="MotherPhone" class="form-control" />
+            <span asp-validation-for="MotherPhone" class="text-danger"></span>
+        </div>
+        <div class="mb-2">
+            <label asp-for="MotherEmail" class="form-label"></label>
+            <input asp-for="MotherEmail" class="form-control" />
+            <span asp-validation-for="MotherEmail" class="text-danger"></span>
+        </div>
+    </div>
+</div>
+
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

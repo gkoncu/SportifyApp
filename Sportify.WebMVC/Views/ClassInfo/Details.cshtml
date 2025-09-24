@@ -10,7 +10,7 @@
         <span>
             Koç:
             <a asp-controller="People" asp-action="Coach" asp-route-id="@cid">
-                @((Model.Coach?.Username) ?? "Detay")
+                @((Model.Coach?.Email) ?? "Detay")
             </a>
         </span>
     }
@@ -24,6 +24,13 @@
         <a class="btn btn-sm btn-outline-secondary ms-2"
            asp-controller="ClassInfo" asp-action="AssignCoach" asp-route-id="@Model.Class.Id">
             Koç Ata/Kaldır
+        </a>
+
+        <a asp-controller="People"
+           asp-action="CreateStudent"
+           asp-route-classId="@Model.Class.Id"
+           class="btn btn-sm btn-success">
+            Öğrenci Ekle
         </a>
     }
 </div>

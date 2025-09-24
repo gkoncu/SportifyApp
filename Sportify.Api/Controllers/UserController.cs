@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Domain.Entities;
+using Sportify.Infrastructure.Auth;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
 using System.Security.Claims;
@@ -11,7 +12,7 @@ namespace Sportify.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Policy = Policies.AdminOrCoach)]
     public class UserController(AppDbContext _dbContext) : ControllerBase
     {
         [HttpGet("profile")]
@@ -52,7 +53,7 @@ namespace Sportify.Api.Controllers
         }
 
         [HttpGet("{id}")]
-        [Authorize(Roles = RoleNames.Admin)]
+        [Authorize]
         public async Task<IActionResult> GetById(int id)
         {
             var user = await _dbContext.Users
@@ -69,7 +70,7 @@ namespace Sportify.Api.Controllers
         }
 
         [HttpPost("create-student")]
-        [Authorize(Roles = RoleNames.Admin)]
+        [Authorize]
         public async Task<IActionResult> CreateStudent([FromBody] User student)
         {
             student.Role = RoleNames.Student;
@@ -81,7 +82,7 @@ namespace Sportify.Api.Controllers
         }
 
         [HttpPut("{id}/assign-class/{classId}")]
-        [Authorize(Roles = RoleNames.Admin)]
+        [Authorize]
         public async Task<IActionResult> AssignClassToStudent(int id, int classId)
         {
             var student = await _dbContext.Users

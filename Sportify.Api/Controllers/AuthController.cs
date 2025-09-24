@@ -18,25 +18,6 @@ namespace Sportify.Api.Controllers
     public class AuthController(UserManager<ApplicationUser> _userManager, IConfiguration _config) : ControllerBase
     {
 
-        //[HttpPost("register")]
-        //public async Task<IActionResult> Register([FromBody] RegisterRequest request)
-        //{
-        //    var user = new ApplicationUser
-        //    {
-        //        Email = request.Email,
-        //        UserName = request.Email,
-        //        PhoneNumber = request.PhoneNumber
-        //    };
-        //    var result = await _userManager.CreateAsync(user, request.Password);
-
-        //    if (!result.Succeeded)
-        //        return BadRequest(result.Errors);
-
-        //    await _userManager.AddToRoleAsync(user, "user");
-
-        //    return Ok("Kayıt başarılı.");
-        //}
-
         [HttpPost("register")]
         [Authorize(Policy = Policies.AdminOrCoach)]
         public async Task<ActionResult<RegisterResult>> Register([FromBody] RegisterRequest request, CancellationToken ct)
