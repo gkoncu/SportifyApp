@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Net.Http.Json;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
+using Sportify.WebMVC.Services;
 
 namespace Sportify.WebMVC.Controllers;
 
@@ -15,6 +16,9 @@ public sealed class DashboardController(IHttpClientFactory http, ILogger<Dashboa
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(CookieService.GetToken(HttpContext)))
+            return RedirectToAction("Login", "Account", new { returnUrl = Url.Action(nameof(Index), "Dashboard") });
+
         var classes = await Api.GetFromJsonAsync<List<DashboardClassListItemVm>>(ClassesPath, ct)
                       ?? new List<DashboardClassListItemVm>();
 
