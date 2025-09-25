@@ -71,7 +71,7 @@ namespace Sportify.WebMVC.Controllers
                 role = RoleNames.Coach
             };
 
-            var resp = await Api.PostAsJsonAsync($"{AuthPath}/register", body, ct);
+            var resp = await Api.PostAsJsonAsync(AuthPath, body, ct);
             if (!resp.IsSuccessStatusCode)
             {
                 var txt = await resp.Content.ReadAsStringAsync(ct);
@@ -148,7 +148,7 @@ namespace Sportify.WebMVC.Controllers
                 role = RoleNames.Admin
             };
 
-            var resp = await Api.PostAsJsonAsync($"{AuthPath}/register", body, ct);
+            var resp = await Api.PostAsJsonAsync(AuthPath, body, ct);
             if (!resp.IsSuccessStatusCode)
             {
                 var txt = await resp.Content.ReadAsStringAsync(ct);
