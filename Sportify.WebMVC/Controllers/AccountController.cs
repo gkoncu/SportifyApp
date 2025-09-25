@@ -16,10 +16,12 @@ public sealed class AccountController(IHttpClientFactory http, ILogger<Dashboard
 {
     private const string AccountsApi = "/api/Accounts";
 
+    [AllowAnonymous]
     [HttpGet]
     public IActionResult Login(string? returnUrl = null)
         => View(new LoginViewModel { ReturnUrl = returnUrl });
 
+    [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel model)
@@ -70,7 +72,6 @@ public sealed class AccountController(IHttpClientFactory http, ILogger<Dashboard
     }
 
     [AllowAnonymous]
-
     [HttpGet("/Account/AccessDenied")]
     public IActionResult AccessDenied(string? returnUrl = null)
     {

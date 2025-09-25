@@ -102,23 +102,6 @@ public sealed class AccountsController : ControllerBase
         return Ok(list);
     }
 
-    //[HttpGet("{id:guid}")]
-    //public async Task<ActionResult<AccountDetailDto>> GetById(Guid id)
-    //{
-    //    var u = await _userManager.FindByIdAsync(id.ToString());
-    //    if (u is null) return NotFound();
-
-    //    var dto = new AccountDetailDto
-    //    {
-    //        Id = u.Id,
-    //        Username = u.UserName ?? "",
-    //        Email = u.Email ?? "",
-    //        PhoneNumber = u.PhoneNumber,
-    //        PhotoUrl = null
-    //    };
-    //    return Ok(dto);
-    //}
-
     [HttpPut("{id:guid}/profile")]
     [Authorize(Policy = Policies.AdminOrCoach)]
     public async Task<IActionResult> UpdateProfile(Guid id, [FromBody] UpdateAccountProfileRequest req, CancellationToken ct)
