@@ -2,14 +2,19 @@
 @{
     ViewData["Title"] = "Koç Detayı";
 }
-<h2 class="mb-3">Koç: @Model.Coach.Username</h2>
+@{
+    var fullName = string.IsNullOrWhiteSpace(Model.Coach.FullName)
+        ? Model.Coach.Email
+        : Model.Coach.FullName;
+}
+<h2 class="mb-3">Koç: @fullName</h2>
 
 <div class="row g-3 mb-4">
     <div class="col-md-4">
         <div class="card h-100">
             <div class="card-body">
                 <img src="@(Model.Coach.PhotoUrl ?? "/img/avatar-coach.svg")" alt="coach" class="mb-3" style="width:72px;height:72px;border-radius:50%;" />
-                <div class="fw-semibold">@Model.Coach.Username</div>
+                <div class="fw-semibold">@fullName</div>
                 <div class="text-muted small">@Model.Coach.Email</div>
                 @if (!string.IsNullOrWhiteSpace(Model.Coach.PhoneNumber))
                 {
