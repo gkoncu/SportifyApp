@@ -80,6 +80,22 @@ namespace Sportify.WebMVC.Controllers
             }
 
             var ok = await resp.Content.ReadFromJsonAsync<RegisterResultVm>(cancellationToken: ct);
+
+            if (ok is not null)
+            {
+                var profile = new
+                {
+                    firstName = vm.FirstName,
+                    lastName = vm.LastName,
+                    phoneNumber = vm.PhoneNumber
+                };
+                var upd = await Api.PutAsJsonAsync($"{AccountsPath}/{ok.Id}/profile", profile, ct);
+                if (!upd.IsSuccessStatusCode)
+                {
+                    TempData["Warning"] = "Profil adı güncellenemedi; daha sonra düzenleyebilirsiniz.";
+                }
+            }
+
             return ok is null ? RedirectToAction(nameof(Coaches))
                               : RedirectToAction(nameof(Coach), new { id = ok.Id });
         }
@@ -154,6 +170,22 @@ namespace Sportify.WebMVC.Controllers
                 var txt = await resp.Content.ReadAsStringAsync(ct);
                 ModelState.AddModelError(string.Empty, string.IsNullOrWhiteSpace(txt) ? "Admin oluşturulamadı." : txt);
                 return View(vm);
+            }
+
+            var ok = await resp.Content.ReadFromJsonAsync<RegisterResultVm>(cancellationToken: ct);
+            if (ok is not null)
+            {
+                var profile = new
+                {
+                    firstName = vm.FirstName,
+                    lastName = vm.LastName,
+                    phoneNumber = vm.PhoneNumber
+                };
+                var upd = await Api.PutAsJsonAsync($"{AccountsPath}/{ok.Id}/profile", profile, ct);
+                if (!upd.IsSuccessStatusCode)
+                {
+                    TempData["Warning"] = "Profil adı güncellenemedi; daha sonra düzenleyebilirsiniz.";
+                }
             }
 
             return RedirectToAction(nameof(Admins));
