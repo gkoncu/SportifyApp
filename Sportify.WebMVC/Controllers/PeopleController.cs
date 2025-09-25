@@ -84,6 +84,20 @@ namespace Sportify.WebMVC.Controllers
                               : RedirectToAction(nameof(Coach), new { id = ok.Id });
         }
 
+        [HttpGet]
+        [Authorize(Roles = RoleNames.Admin)]
+        public async Task<IActionResult> DeleteCoachConfirm(Guid id, CancellationToken ct)
+        {
+            var coach = await Api.GetFromJsonAsync<AccountDetailVm>($"{AccountsPath}/{id}", ct);
+            if (coach is null) return NotFound();
+
+            var classes = await Api.GetFromJsonAsync<List<DashboardClassListItemVm>>($"{ClassesPath}/by-coach/{id}", ct)
+                          ?? new List<DashboardClassListItemVm>();
+
+            var vm = new CoachDeleteConfirmVm { Coach = coach, AssignedClasses = classes };
+            return View(vm);
+        }
+
         [HttpPost]
         [Authorize(Roles = RoleNames.Admin)]
         public async Task<IActionResult> DeleteCoach(Guid id, CancellationToken ct)
