@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Account;
 using Sportify.Api.Identity;
+using Sportify.Domain.Entities;
+using Sportify.Infrastructure.Auth;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
+using System.Security.Claims;
 
 namespace Sportify.Api.Controllers;
 
@@ -19,11 +22,56 @@ public sealed class AccountsController : ControllerBase
     private readonly RoleManager<IdentityRole<Guid>> _roleManager;
     private readonly AppDbContext _db;
 
+    private Guid? MeId => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+    private bool IsAdmin => User.IsInRole(RoleNames.Admin);
+
     public AccountsController(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole<Guid>> roleManager, AppDbContext db)
     {
         _userManager = userManager;
         _roleManager = roleManager;
         _db = db;
+    }
+
+    [HttpGet("me")]
+    public async Task<ActionResult<AccountProfileDto>> Me(CancellationToken ct)
+    {
+        if (MeId is null) return Unauthorized();
+        var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == MeId, ct);
+        if (u is null) return NotFound();
+
+        var rs = await _userManager.GetRolesAsync(u);
+        return Ok(new AccountProfileDto
+        {
+            Id = u.Id,
+            FirstName = u.FirstName,
+            LastName = u.LastName,
+            Email = u.Email ?? "",
+            PhoneNumber = u.PhoneNumber,
+            PhotoUrl = u.PhotoUrl,
+            Roles = rs.ToArray()
+        });
+    }
+
+    [HttpGet("{id:guid}")]
+    [Authorize(Roles = RoleNames.Admin + "," + RoleNames.Coach)]
+    public async Task<ActionResult<AccountProfileDto>> Get(Guid id, CancellationToken ct)
+    {
+        if (!IsAdmin && MeId != id) return Forbid();
+
+        var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (u is null) return NotFound();
+
+        var rs = await _userManager.GetRolesAsync(u);
+        return Ok(new AccountProfileDto
+        {
+            Id = u.Id,
+            FirstName = u.FirstName,
+            LastName = u.LastName,
+            Email = u.Email ?? "",
+            PhoneNumber = u.PhoneNumber,
+            PhotoUrl = u.PhotoUrl,
+            Roles = rs.ToArray()
+        });
     }
 
     [HttpGet]
@@ -54,21 +102,25 @@ public sealed class AccountsController : ControllerBase
         return Ok(list);
     }
 
-    [HttpGet("{id:guid}")]
-    public async Task<ActionResult<AccountDetailDto>> GetById(Guid id)
+    [HttpPut("{id:guid}/profile")]
+    [Authorize(Policy = Policies.AdminOrCoach)]
+    public async Task<IActionResult> UpdateProfile(Guid id, [FromBody] UpdateAccountProfileRequest req, CancellationToken ct)
     {
-        var u = await _userManager.FindByIdAsync(id.ToString());
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        if (!IsAdmin && MeId != id) return Forbid();
+
+        var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (u is null) return NotFound();
 
-        var dto = new AccountDetailDto
-        {
-            Id = u.Id,
-            Username = u.UserName ?? "",
-            Email = u.Email ?? "",
-            PhoneNumber = u.PhoneNumber,
-            PhotoUrl = null
-        };
-        return Ok(dto);
+        u.FirstName = req.FirstName;
+        u.LastName = req.LastName;
+        if (req.PhoneNumber is not null) u.PhoneNumber = req.PhoneNumber;
+        if (!string.IsNullOrWhiteSpace(req.PhotoUrl)) u.PhotoUrl = req.PhotoUrl;
+
+        var res = await _userManager.UpdateAsync(u);
+        if (!res.Succeeded) return BadRequest(res.Errors);
+
+        return NoContent();
     }
 
     [HttpDelete("{id:guid}")]

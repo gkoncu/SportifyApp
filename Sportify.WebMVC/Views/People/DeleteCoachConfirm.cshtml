@@ -1,0 +1,32 @@
+﻿@model Sportify.WebMVC.Models.CoachDeleteConfirmVm
+@{
+    ViewData["Title"] = "Koç Silme Onayı";
+    var fullName = string.IsNullOrWhiteSpace(Model.Coach.FullName) ? Model.Coach.Email : Model.Coach.FullName;
+}
+<h2>Koç Silme Onayı</h2>
+
+<div class="alert @(Model.AssignedCount > 0 ? "alert-warning" : "alert-light border")">
+    <div><strong>@fullName</strong> adlı koçu silmek üzeresiniz.</div>
+    @if (Model.AssignedCount > 0)
+    {
+        <div class="mt-2">
+            Bu koça <strong>@Model.AssignedCount</strong> sınıf atanmış. Silerseniz bu sınıflardaki koç ataması <strong>kaldırılacaktır</strong> (CoachId = null).
+        </div>
+        <ul class="mt-2">
+            @foreach (var c in Model.AssignedClasses)
+            {
+                <li>@c.Name <span class="badge bg-secondary">Öğrenci: @c.StudentCount</span></li>
+            }
+        </ul>
+    }
+    else
+    {
+        <div class="mt-2">Bu koça atanmış sınıf bulunmuyor.</div>
+    }
+</div>
+
+<form asp-action="DeleteCoach" method="post">
+    <input type="hidden" name="id" value="@Model.Coach.Id" />
+    <button type="submit" class="btn btn-danger">Evet, Sil</button>
+    <a asp-action="Coach" asp-route-id="@Model.Coach.Id" class="btn btn-secondary ms-2">Vazgeç</a>
+</form>

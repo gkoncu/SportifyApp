@@ -20,13 +20,17 @@ namespace Sportify.Api.Data
 
             var adminEmail = "admin@sportify.com";
             var adminUser = await userManager.FindByEmailAsync(adminEmail);
+            var adminFirstName = "Admin";
+            var adminLastName = "Sistemoğlu";
             if (adminUser == null)
             {
                 var user = new ApplicationUser
                 {
                     UserName = "admin",
                     Email = adminEmail,
-                    PhoneNumber = "+900000000000"
+                    PhoneNumber = "+900000000000",
+                    FirstName = adminFirstName,
+                    LastName = adminLastName
                 };
 
                 var result = await userManager.CreateAsync(user, "Admin123!");

@@ -1,0 +1,21 @@
+﻿@model Sportify.WebMVC.Models.AccountProfileVm
+@{
+    ViewData["Title"] = "Profilim";
+}
+<h2>Profilim</h2>
+<p><strong>Ad Soyad:</strong> @((Model.FirstName + " " + Model.LastName).Trim())</p>
+<p><strong>Email:</strong> @Model.Email</p>
+@if (!string.IsNullOrWhiteSpace(Model.PhoneNumber))
+{
+     <p><strong>Telefon:</strong> @Model.PhoneNumber</p>
+}
+@if (!string.IsNullOrWhiteSpace(Model.PhotoUrl))
+{
+     <p><img src="@Model.PhotoUrl" alt="photo" style="max-height:120px" /></p>
+}
+<p><strong>Roller:</strong> @(string.Join(", ", Model.Roles))</p>
+
+@if (User.IsInRole("admin") || User.IsInRole("coach"))
+{
+    <a asp-action="Edit" class="btn btn-primary">Düzenle</a>
+}

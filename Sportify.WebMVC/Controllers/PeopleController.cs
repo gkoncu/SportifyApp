@@ -71,7 +71,7 @@ namespace Sportify.WebMVC.Controllers
                 role = RoleNames.Coach
             };
 
-            var resp = await Api.PostAsJsonAsync($"{AuthPath}/register", body, ct);
+            var resp = await Api.PostAsJsonAsync(AuthPath, body, ct);
             if (!resp.IsSuccessStatusCode)
             {
                 var txt = await resp.Content.ReadAsStringAsync(ct);
@@ -82,6 +82,20 @@ namespace Sportify.WebMVC.Controllers
             var ok = await resp.Content.ReadFromJsonAsync<RegisterResultVm>(cancellationToken: ct);
             return ok is null ? RedirectToAction(nameof(Coaches))
                               : RedirectToAction(nameof(Coach), new { id = ok.Id });
+        }
+
+        [HttpGet]
+        [Authorize(Roles = RoleNames.Admin)]
+        public async Task<IActionResult> DeleteCoachConfirm(Guid id, CancellationToken ct)
+        {
+            var coach = await Api.GetFromJsonAsync<AccountDetailVm>($"{AccountsPath}/{id}", ct);
+            if (coach is null) return NotFound();
+
+            var classes = await Api.GetFromJsonAsync<List<DashboardClassListItemVm>>($"{ClassesPath}/by-coach/{id}", ct)
+                          ?? new List<DashboardClassListItemVm>();
+
+            var vm = new CoachDeleteConfirmVm { Coach = coach, AssignedClasses = classes };
+            return View(vm);
         }
 
         [HttpPost]
@@ -134,7 +148,7 @@ namespace Sportify.WebMVC.Controllers
                 role = RoleNames.Admin
             };
 
-            var resp = await Api.PostAsJsonAsync($"{AuthPath}/register", body, ct);
+            var resp = await Api.PostAsJsonAsync(AuthPath, body, ct);
             if (!resp.IsSuccessStatusCode)
             {
                 var txt = await resp.Content.ReadAsStringAsync(ct);
@@ -158,6 +172,14 @@ namespace Sportify.WebMVC.Controllers
         }
 
         // --------------------- STUDENTS ---------------------
+
+        [HttpGet]
+        public async Task<IActionResult> StudentDetails(int id, CancellationToken ct)
+        {
+            var dto = await Api.GetFromJsonAsync<StudentDetailVm>($"{UserApi}/{id}", ct);
+            if (dto is null) return NotFound();
+            return View(dto);
+        }
 
         [HttpGet]
         public async Task<IActionResult> CreateStudent(int? classId, CancellationToken ct)
@@ -310,6 +332,77 @@ namespace Sportify.WebMVC.Controllers
                 }
                 return View(vm);
             }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> StudentEdit(int id, CancellationToken ct)
+        {
+            var dto = await Api.GetFromJsonAsync<StudentDetailVm>($"{UserApi}/{id}", ct);
+            if (dto is null) return NotFound();
+
+            var vm = new StudentEditVm
+            {
+                Id = dto.Id,
+                FirstName = SplitFirst(dto.StudentName),
+                LastName = SplitLast(dto.StudentName),
+                StudentAge = dto.StudentAge,
+                Team = dto.Team,
+                Address = dto.Address,
+                FatherName = dto.FatherName,
+                FatherPhone = dto.FatherPhone,
+                FatherEmail = dto.FatherEmail,
+                MotherName = dto.MotherName,
+                MotherPhone = dto.MotherPhone,
+                MotherEmail = dto.MotherEmail,
+                ClassId = dto.ClassId
+            };
+            return View(vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> StudentEdit(StudentEditVm vm, CancellationToken ct)
+        {
+            if (!ModelState.IsValid) return View(vm);
+
+            var body = new
+            {
+                firstName = vm.FirstName,
+                lastName = vm.LastName,
+                studentAge = vm.StudentAge,
+                team = vm.Team,     
+                address = vm.Address,
+                fatherName = vm.FatherName,
+                fatherPhone = vm.FatherPhone,
+                fatherEmail = vm.FatherEmail,
+                motherName = vm.MotherName,
+                motherPhone = vm.MotherPhone,
+                motherEmail = vm.MotherEmail
+            };
+
+            var resp = await Api.PutAsJsonAsync($"/api/User/{vm.Id}", body, ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var err = await resp.Content.ReadAsStringAsync(ct);
+                ModelState.AddModelError(string.Empty, $"Güncelleme başarısız: {err}");
+                return View(vm);
+            }
+
+            return RedirectToAction(nameof(StudentDetails), new { id = vm.Id });
+        }
+
+        private static string SplitFirst(string? full)
+        {
+            if (string.IsNullOrWhiteSpace(full)) return "";
+            var parts = full.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 1) return parts[0];
+            return string.Join(" ", parts[..^1]);
+        }
+        private static string SplitLast(string? full)
+        {
+            if (string.IsNullOrWhiteSpace(full)) return "";
+            var parts = full.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return parts[^1];
         }
 
         private sealed class CreatedStudentResponse

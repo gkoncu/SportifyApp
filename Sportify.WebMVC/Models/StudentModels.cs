@@ -29,7 +29,6 @@ namespace Sportify.WebMVC.Models
 
     public sealed class CreateStudentVm
     {
-        // Identity
         [Required, EmailAddress]
         public string Email { get; set; } = "";
 
@@ -67,5 +66,55 @@ namespace Sportify.WebMVC.Models
         [Required]
         public int? SelectedClassId { get; set; }
         public List<SelectListItem> ClassOptions { get; set; } = new();
+    }
+
+    public sealed class StudentDetailVm
+    {
+        public int Id { get; set; }
+        public string Email { get; set; } = "";
+        public string? Phone { get; set; }
+        public string Address { get; set; } = "";
+        public string? Team { get; set; }
+
+        public string StudentName { get; set; } = "";
+        public int StudentAge { get; set; }
+
+        public string? FatherName { get; set; }
+        public string? FatherPhone { get; set; }
+        public string? FatherEmail { get; set; }
+        public string? MotherName { get; set; }
+        public string? MotherPhone { get; set; }
+        public string? MotherEmail { get; set; }
+
+        public int? ClassId { get; set; }
+    }
+
+    public sealed class StudentEditVm
+    {
+        public int Id { get; set; }
+
+        [Required, MaxLength(100)]
+        public string FirstName { get; set; } = "";
+
+        [Required, MaxLength(100)]
+        public string LastName { get; set; } = "";
+
+        [Range(1, 100)]
+        public int StudentAge { get; set; }
+
+        public string? Team { get; set; }
+
+        [Required, MaxLength(256)]
+        public string Address { get; set; } = "";
+
+        public string? FatherName { get; set; }
+        public string? FatherPhone { get; set; }
+        [EmailAddress] public string? FatherEmail { get; set; }
+
+        public string? MotherName { get; set; }
+        public string? MotherPhone { get; set; }
+        [EmailAddress] public string? MotherEmail { get; set; }
+
+        public int? ClassId { get; set; }
     }
 }

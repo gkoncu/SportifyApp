@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Shared.Constants;
+using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
 using Sportify.WebMVC.Services;
 using System.Security.Claims;
@@ -9,13 +11,17 @@ using System.Text.Json;
 
 namespace Sportify.WebMVC.Controllers;
 
-[AllowAnonymous]
-public sealed class AccountController(IHttpClientFactory http) : Controller
+[Authorize]
+public sealed class AccountController(IHttpClientFactory http, ILogger<DashboardController> logger) : BaseController(http, logger)
 {
+    private const string AccountsApi = "/api/Accounts";
+
+    [AllowAnonymous]
     [HttpGet]
     public IActionResult Login(string? returnUrl = null)
         => View(new LoginViewModel { ReturnUrl = returnUrl });
 
+    [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel model)
@@ -66,12 +72,62 @@ public sealed class AccountController(IHttpClientFactory http) : Controller
     }
 
     [AllowAnonymous]
-
     [HttpGet("/Account/AccessDenied")]
     public IActionResult AccessDenied(string? returnUrl = null)
     {
         ViewData["ReturnUrl"] = returnUrl;
         return View();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Profile(CancellationToken ct)
+    {
+        var dto = await Api.GetFromJsonAsync<AccountProfileVm>($"{AccountsApi}/me", ct);
+        if (dto is null) return NotFound();
+        return View(dto);
+    }
+
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> Edit(CancellationToken ct)
+    {
+        var me = await Api.GetFromJsonAsync<AccountProfileVm>($"{AccountsApi}/me", ct);
+        if (me is null) return NotFound();
+
+        var vm = new EditAccountProfileVm
+        {
+            Id = me.Id,
+            FirstName = me.FirstName ?? "",
+            LastName = me.LastName ?? "",
+            PhoneNumber = me.PhoneNumber,
+            PhotoUrl = me.PhotoUrl
+        };
+        return View(vm);
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(EditAccountProfileVm vm, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return View(vm);
+
+        var body = new
+        {
+            firstName = vm.FirstName,
+            lastName = vm.LastName,
+            phoneNumber = vm.PhoneNumber,
+            photoUrl = vm.PhotoUrl
+        };
+
+        var resp = await Api.PutAsJsonAsync($"{AccountsApi}/{vm.Id}/profile", body, ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            var err = await resp.Content.ReadAsStringAsync(ct);
+            ModelState.AddModelError(string.Empty, $"Güncelleme başarısız: {err}");
+            return View(vm);
+        }
+        return RedirectToAction(nameof(Profile));
     }
 
 }
