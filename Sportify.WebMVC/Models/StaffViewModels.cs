@@ -14,10 +14,13 @@ namespace Sportify.WebMVC.Models
     public sealed class AccountDetailVm
     {
         public Guid Id { get; set; }
+        public string? FirstName { get; set; }
+        public string? LastName { get; set; }
         public string Username { get; set; } = "";
         public string Email { get; set; } = "";
         public string? PhoneNumber { get; set; }
         public string? PhotoUrl { get; set; }
+        public string FullName => $"{FirstName} {LastName}".Trim();
     }
 
     public sealed class CoachDetailPageVm
@@ -49,5 +52,12 @@ namespace Sportify.WebMVC.Models
         public string PhoneNumber { get; set; } = "";
         public string Role { get; set; } = "";
         public string Username { get; set; } = "";
+    }
+
+    public sealed class CoachDeleteConfirmVm
+    {
+        public AccountDetailVm Coach { get; set; } = new();
+        public List<DashboardClassListItemVm> AssignedClasses { get; set; } = new();
+        public int AssignedCount => AssignedClasses?.Count ?? 0;
     }
 }
