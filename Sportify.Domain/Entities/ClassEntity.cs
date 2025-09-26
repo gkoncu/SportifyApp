@@ -19,6 +19,8 @@ namespace Sportify.Domain.Entities
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public List<User> Students { get; set; } = new();
+
+        public ICollection<Event> Events { get; set; } = new();
     }
 
 }
