@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Event;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
+using System.Security.Claims;
 
 namespace Sportify.Api.Controllers;
 
@@ -17,13 +19,19 @@ public sealed class EventController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
-    private readonly ICurrentUser _current;
-    public EventController(AppDbContext db, IMapper mapper, ICurrentUser current) { _db = db; _mapper = mapper; _current = current; }
 
+    public EventController(AppDbContext db, IMapper mapper)
+    {
+        _db = db;
+        _mapper = mapper;
+    }
+
+    // === VAR OLAN BASİT LİSTE ===
+    // GET /api/Event
     [HttpGet]
     public async Task<ActionResult<IEnumerable<EventListDto>>> GetAll(CancellationToken ct)
     {
-        var list = await _db.Set<Event>()
+        var list = await _db.Events
             .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .ProjectTo<EventListDto>(_mapper.ConfigurationProvider)
@@ -32,146 +40,88 @@ public sealed class EventController : ControllerBase
         return Ok(list);
     }
 
-    [HttpGet("{id:int}")]
-    public async Task<ActionResult<EventDetailDto>> GetById(int id, CancellationToken ct)
-    {
-        var dto = await _db.Set<Event>()
-            .AsNoTracking()
-            .Where(x => x.Id == id)
-            .ProjectTo<EventDetailDto>(_mapper.ConfigurationProvider)
-            .FirstOrDefaultAsync(ct);
-
-        return dto is null ? NotFound() : Ok(dto);
-    }
-
-    [HttpPost]
-    public async Task<ActionResult<EventDetailDto>> Create(EventCreateDto input, CancellationToken ct)
-    {
-        var entity = _mapper.Map<Event>(input);
-        _db.Set<Event>().Add(entity);
-        await _db.SaveChangesAsync(ct);
-
-        var dto = _mapper.Map<EventDetailDto>(entity);
-        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
-    }
-
-    [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, EventUpdateDto input, CancellationToken ct)
-    {
-        if (id != input.Id) return BadRequest();
-        var entity = await _db.Set<Event>().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (entity is null) return NotFound();
-
-        _mapper.Map(input, entity);
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
-    {
-        var entity = await _db.Set<Event>().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (entity is null) return NotFound();
-
-        _db.Set<Event>().Remove(entity);
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    [HttpGet]
-    public async Task<ActionResult<List<EventListItemDto>>> List(
+    // === FİLTRELİ LİSTE (ROTA ÇAKIŞMASI YOK) ===
+    // GET /api/Event/search?classId=&from=&to=&type=
+    [HttpGet("search")]
+    public async Task<ActionResult<List<EventListDto>>> Search(
         [FromQuery] int? classId,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
         [FromQuery] EventType? type,
         CancellationToken ct)
     {
-        var q = _db.Events.AsNoTracking().AsQueryable();
+        var q = _db.Events.AsNoTracking().Include(e => e.Class).AsQueryable();
 
-        if (classId.HasValue)
-            q = q.Where(e => e.ClassId == classId.Value);
-        if (from.HasValue)
-            q = q.Where(e => e.StartAt >= from.Value);
-        if (to.HasValue)
-            q = q.Where(e => e.StartAt <= to.Value);
-        if (type.HasValue)
-            q = q.Where(e => e.Type == type.Value);
+        if (classId.HasValue) q = q.Where(e => e.ClassId == classId.Value);
+        if (from.HasValue) q = q.Where(e => e.StartAt >= from.Value);
+        if (to.HasValue) q = q.Where(e => e.StartAt <= to.Value);
+        if (type.HasValue) q = q.Where(e => e.Type == type.Value);
 
-        // Yetki filtresi
-        if (_current.IsAdmin)
+        // Data scoping
+        if (User.IsAdmin())
         {
-            // hepsi
+            // tam erişim
         }
-        else if (_current.IsCoach)
+        else if (User.IsCoach())
         {
-            // Coach: kendi sınıfları + genel (ClassId=null)
-            // TODO: Class.CoachId alan adı projene göre değişebilir
-            var uid = _current.UserId ?? Guid.Empty;
-            q = q.Where(e => e.ClassId == null || (e.Class != null && e.Class.CoachId == uid));
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+            q = q.Where(e => e.ClassId == null || (e.Class != null && e.Class.CoachId == me));
         }
         else
         {
-            // Student: kendi sınıfları + genel
-            // TODO: Öğrencinin sınıf üyeliklerini bul. Aşağıdaki örnek ClassStudents join tablosunu varsayıyor.
-            var studentIntId = await _db.Users
-                .Where(u => u.Guid == _current.UserId) // Kullanıcı Guid -> int Id eşlemesi projene göre
-                .Select(u => u.Id)
+            // Student: kendi sınıfı + kulüp (null)
+            var email = User.FindFirstValue(ClaimTypes.Email);
+            var studentClassId = await _db.Users
+                .Where(u => u.Username == email || u.Email == email)
+                .Select(u => u.ClassId)
                 .FirstOrDefaultAsync(ct);
 
-            var studentClassIds = await _db.ClassStudents
-                .Where(cs => cs.StudentId == studentIntId)
-                .Select(cs => cs.ClassId)
-                .ToListAsync(ct);
-
-            q = q.Where(e => e.ClassId == null || (e.ClassId != null && studentClassIds.Contains(e.ClassId.Value)));
+            q = q.Where(e => e.ClassId == null || (studentClassId.HasValue && e.ClassId == studentClassId.Value));
         }
 
         var list = await q
             .OrderBy(e => e.StartAt)
-            .ProjectTo<EventListItemDto>(_mapper.ConfigurationProvider)
+            .ProjectTo<EventListDto>(_mapper.ConfigurationProvider)
             .ToListAsync(ct);
 
         return Ok(list);
     }
 
-    // GET /api/Event/{eventId}
-    [HttpGet("{eventId:int}")]
-    public async Task<ActionResult<EventDetailDto>> Get(int eventId, CancellationToken ct)
+    // GET /api/Event/{id}
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<EventDetailDto>> GetById(int id, CancellationToken ct)
     {
         var entity = await _db.Events
             .Include(e => e.MatchDetail)
             .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.Id == eventId, ct);
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
 
-        if (entity == null) return NotFound();
+        if (entity is null) return NotFound();
 
-        // read guard (Coach/Student görünürlük)
-        if (!_current.IsAdmin)
+        // Read scoping
+        if (!User.IsAdmin())
         {
-            if (_current.IsCoach)
+            if (User.IsCoach())
             {
                 if (entity.ClassId != null)
                 {
-                    var uid = _current.UserId ?? Guid.Empty;
-                    var owns = await _db.Classes
-                        .AnyAsync(c => c.Id == entity.ClassId && c.CoachId == uid, ct);
+                    var me = User.GetUserId();
+                    if (me is null) return Forbid();
+                    var owns = await _db.Classes.AnyAsync(c => c.Id == entity.ClassId && c.CoachId == me, ct);
                     if (!owns) return Forbid();
                 }
             }
             else
             {
-                // Student: kendi sınıfı mı + genel mi
-                var studentIntId = await _db.Users
-                    .Where(u => u.Guid == _current.UserId)
-                    .Select(u => u.Id)
+                var email = User.FindFirstValue(ClaimTypes.Email);
+                var studentClassId = await _db.Users
+                    .Where(u => u.Username == email || u.Email == email)
+                    .Select(u => u.ClassId)
                     .FirstOrDefaultAsync(ct);
 
-                if (entity.ClassId != null)
-                {
-                    var inClass = await _db.ClassStudents
-                        .AnyAsync(cs => cs.ClassId == entity.ClassId && cs.StudentId == studentIntId, ct);
-                    if (!inClass) return Forbid();
-                }
+                if (entity.ClassId != null && studentClassId != entity.ClassId)
+                    return Forbid();
             }
         }
 
@@ -179,74 +129,78 @@ public sealed class EventController : ControllerBase
         return Ok(dto);
     }
 
-    // POST /api/Event (Admin + Coach(own class))
+    // POST /api/Event
     [HttpPost]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<ActionResult<int>> Create([FromBody] CreateEventRequest req, CancellationToken ct)
+    public async Task<ActionResult<EventDetailDto>> Create([FromBody] EventCreateDto input, CancellationToken ct)
     {
         // Coach guard
-        if (_current.IsCoach && req.ClassId.HasValue)
+        if (User.IsCoach() && input.ClassId.HasValue)
         {
-            var owns = await CoachOwnsClass(req.ClassId.Value, ct);
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+            var owns = await _db.Classes.AnyAsync(c => c.Id == input.ClassId && c.CoachId == me, ct);
             if (!owns) return Forbid();
         }
 
-        var entity = _mapper.Map<Event>(req);
+        var entity = _mapper.Map<Event>(input);
         entity.CreatedAt = DateTime.UtcNow;
-        entity.CreatedBy = _current.UserId ?? Guid.Empty;
+        entity.CreatedBy = User.GetUserId() ?? Guid.Empty;
 
         await _db.Events.AddAsync(entity, ct);
 
-        // Match detail
-        if (req.Type == EventType.Match && req.MatchDetail != null)
+        if (input.Type == EventType.Match && input.MatchDetail != null)
         {
-            entity.MatchDetail = _mapper.Map<EventMatchDetail>(req.MatchDetail);
+            entity.MatchDetail = _mapper.Map<EventMatchDetail>(input.MatchDetail);
         }
 
         await _db.SaveChangesAsync(ct);
 
-        // Mandatory ise seed
+        // Mandatory ise yoklama seed
         if (entity.IsMandatory && entity.ClassId.HasValue)
         {
             await SeedAttendanceForClass(entity, ct);
+            await _db.SaveChangesAsync(ct);
         }
 
-        return CreatedAtAction(nameof(Get), new { eventId = entity.Id }, entity.Id);
+        var dto = _mapper.Map<EventDetailDto>(entity);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
     }
 
-    // PUT /api/Event/{eventId}
-    [HttpPut("{eventId:int}")]
+    // PUT /api/Event/{id}
+    [HttpPut("{id:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> Update(int eventId, [FromBody] UpdateEventRequest req, CancellationToken ct)
+    public async Task<IActionResult> Update(int id, [FromBody] EventUpdateDto input, CancellationToken ct)
     {
+        if (id != input.Id) return BadRequest();
+
         var entity = await _db.Events
             .Include(e => e.MatchDetail)
-            .FirstOrDefaultAsync(e => e.Id == eventId, ct);
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
 
-        if (entity == null) return NotFound();
+        if (entity is null) return NotFound();
 
-        // Coach guard
-        if (_current.IsCoach && entity.ClassId.HasValue)
+        if (User.IsCoach() && entity.ClassId.HasValue)
         {
-            var owns = await CoachOwnsClass(entity.ClassId.Value, ct);
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+            var owns = await _db.Classes.AnyAsync(c => c.Id == entity.ClassId && c.CoachId == me, ct);
             if (!owns) return Forbid();
         }
 
-        // Mevcut attendance status'larını KORUYORUZ (hiç dokunma)
-        _mapper.Map(req, entity);
+        // Attendance status'larını koruyoruz
+        _mapper.Map(input, entity);
 
-        // Match detail upsert
-        if ((req.Type ?? entity.Type) == EventType.Match)
+        if (entity.Type == EventType.Match)
         {
-            if (entity.MatchDetail == null)
+            if (entity.MatchDetail is null)
                 entity.MatchDetail = new EventMatchDetail();
-
-            if (req.MatchDetail != null)
-                _mapper.Map(req.MatchDetail, entity.MatchDetail);
+            if (input.MatchDetail != null)
+                _mapper.Map(input.MatchDetail, entity.MatchDetail);
         }
         else
         {
-            // tip değiştiyse match detail temizleyebiliriz (opsiyon)
+            // Tip Match dışına döndüyse detayları silmek istersen aç:
             // entity.MatchDetail = null;
         }
 
@@ -254,17 +208,19 @@ public sealed class EventController : ControllerBase
         return NoContent();
     }
 
-    // DELETE /api/Event/{eventId}
-    [HttpDelete("{eventId:int}")]
+    // DELETE /api/Event/{id}
+    [HttpDelete("{id:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> Delete(int eventId, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var entity = await _db.Events.FirstOrDefaultAsync(e => e.Id == eventId, ct);
-        if (entity == null) return NotFound();
+        var entity = await _db.Events.FirstOrDefaultAsync(e => e.Id == id, ct);
+        if (entity is null) return NotFound();
 
-        if (_current.IsCoach && entity.ClassId.HasValue)
+        if (User.IsCoach() && entity.ClassId.HasValue)
         {
-            var owns = await CoachOwnsClass(entity.ClassId.Value, ct);
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+            var owns = await _db.Classes.AnyAsync(c => c.Id == entity.ClassId && c.CoachId == me, ct);
             if (!owns) return Forbid();
         }
 
@@ -273,20 +229,23 @@ public sealed class EventController : ControllerBase
         return NoContent();
     }
 
+    // POST /api/Event/bulk-generate
     [HttpPost("bulk-generate")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<BulkGenerateResultDto>> BulkGenerate([FromBody] BulkGenerateRequest req, CancellationToken ct)
     {
-        if (_current.IsCoach)
+        if (User.IsCoach())
         {
-            var owns = await CoachOwnsClass(req.ClassId, ct);
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+            var owns = await _db.Classes.AnyAsync(c => c.Id == req.ClassId && c.CoachId == me, ct);
             if (!owns) return Forbid();
         }
 
         var result = new BulkGenerateResultDto();
-        var counter = 0;
-
+        var created = 0;
         var n = 0;
+
         for (var date = req.StartDate; date <= req.EndDate; date = date.AddDays(1))
         {
             if (!req.DaysOfWeek.Contains(date.DayOfWeek)) continue;
@@ -323,35 +282,28 @@ public sealed class EventController : ControllerBase
                 IsMandatory = req.IsMandatory,
                 Title = title,
                 CreatedAt = DateTime.UtcNow,
-                CreatedBy = _current.UserId ?? Guid.Empty
+                CreatedBy = User.GetUserId() ?? Guid.Empty
             };
 
             await _db.Events.AddAsync(ev, ct);
-            counter++;
+            created++;
 
             if (ev.IsMandatory)
                 await SeedAttendanceForClass(ev, ct);
         }
 
         await _db.SaveChangesAsync(ct);
-        result.CreatedCount = counter;
+        result.CreatedCount = created;
         return Ok(result);
-    }
-
-    private async Task<bool> CoachOwnsClass(int classId, CancellationToken ct)
-    {
-        var uid = _current.UserId ?? Guid.Empty;
-        return await _db.Classes.AnyAsync(c => c.Id == classId && c.CoachId == uid, ct);
     }
 
     private async Task SeedAttendanceForClass(Event ev, CancellationToken ct)
     {
         if (ev.ClassId == null) return;
 
-        // Sınıftaki aktif öğrenciler (tablo adlarını projene göre uyarlayın)
-        var studentIds = await _db.ClassStudents
-            .Where(cs => cs.ClassId == ev.ClassId.Value)
-            .Select(cs => cs.StudentId)
+        var studentIds = await _db.Users
+            .Where(u => u.ClassId == ev.ClassId.Value)
+            .Select(u => u.Id)
             .ToListAsync(ct);
 
         var existing = await _db.EventAttendances
