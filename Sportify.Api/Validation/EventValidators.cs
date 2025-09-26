@@ -25,3 +25,24 @@ public sealed class EventUpdateDtoValidator : AbstractValidator<EventUpdateDto>
         RuleFor(x => x.CoachId).GreaterThan(0).When(x => x.CoachId.HasValue);
     }
 }
+
+public sealed class CreateEventRequestValidator : AbstractValidator<CreateEventRequest>
+{
+    public CreateEventRequestValidator()
+    {
+        RuleFor(x => x.Type).IsInEnum();
+        RuleFor(x => x.StartAt).NotEmpty();
+        RuleFor(x => x.Title).MaximumLength(120);
+        RuleFor(x => x.Description).MaximumLength(512);
+        RuleFor(x => x.Notes).MaximumLength(512);
+
+        RuleFor(x => x).Must(x => !x.EndAt.HasValue || x.EndAt > x.StartAt)
+            .WithMessage("EndAt, StartAt'tan büyük olmalı.");
+
+        When(x => x.Type == Shared.Constants.EventType.Match, () =>
+        {
+            RuleFor(x => x.MatchDetail!.OpponentName).MaximumLength(120);
+            RuleFor(x => x.MatchDetail!.VenueAddress).MaximumLength(256);
+        });
+    }
+}
