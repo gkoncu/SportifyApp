@@ -7,6 +7,7 @@ using Sportify.Api.DTOs.Attendance;
 using Sportify.Api.DTOs.User;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
 
@@ -17,7 +18,13 @@ public sealed class AttendanceController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
-    public AttendanceController(AppDbContext db, IMapper mapper) { _db = db; _mapper = mapper; }
+    private readonly ICurrentUser _current;
+
+    public AttendanceController(AppDbContext db, IMapper mapper, ICurrentUser current)
+    {
+        _db = db; _mapper = mapper;
+        _current = current;
+    }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AttendanceListDto>>> GetAll(CancellationToken ct)
@@ -133,5 +140,142 @@ public sealed class AttendanceController : ControllerBase
             .ToListAsync(ct);
 
         return Ok(list);
+    }
+
+    [HttpGet("event/{eventId:int}")]
+    public async Task<ActionResult<EventAttendanceListDto>> GetByEvent(int eventId, CancellationToken ct)
+    {
+        var ev = await _db.Events.AsNoTracking()
+            .Include(e => e.Class)
+            .FirstOrDefaultAsync(e => e.Id == eventId, ct);
+        if (ev == null) return NotFound();
+
+        // Yetki kontrolü (read)
+        if (!_current.IsAdmin)
+        {
+            if (_current.IsCoach)
+            {
+                if (ev.ClassId != null)
+                {
+                    var uid = _current.UserId ?? Guid.Empty;
+                    var owns = await _db.Classes.AnyAsync(c => c.Id == ev.ClassId && c.CoachId == uid, ct);
+                    if (!owns) return Forbid();
+                }
+            }
+            else
+            {
+                // Student: kendi sınıfı + genel
+                var studentIntId = await _db.Users
+                    .Where(u => u.Guid == _current.UserId)
+                    .Select(u => u.Id)
+                    .FirstOrDefaultAsync(ct);
+
+                if (ev.ClassId != null)
+                {
+                    var inClass = await _db.ClassStudents
+                        .AnyAsync(cs => cs.ClassId == ev.ClassId && cs.StudentId == studentIntId, ct);
+                    if (!inClass) return Forbid();
+                }
+            }
+        }
+
+        // Lazy-seed (mandatory ve eksik öğrenci var ise)
+        if (ev.IsMandatory && ev.ClassId != null)
+        {
+            await LazySeedMissingAttendance(ev, ct);
+        }
+
+        var items = await _db.EventAttendances
+            .Where(a => a.EventId == eventId)
+            .Join(_db.Users,
+                  a => a.StudentId,
+                  u => u.Id,
+                  (a, u) => new EventAttendanceItemDto
+                  {
+                      StudentId = a.StudentId,
+                      StudentName = u.StudentName ?? u.Username ?? $"#{u.Id}",
+                      Status = a.Status,
+                      Note = a.Note
+                  })
+            .OrderBy(x => x.StudentName)
+            .ToListAsync(ct);
+
+        return Ok(new EventAttendanceListDto
+        {
+            EventId = eventId,
+            ClassId = ev.ClassId,
+            Items = items
+        });
+    }
+
+    // PUT /api/Attendance/event/{eventId}
+    [HttpPut("event/{eventId:int}")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<IActionResult> UpdateByEvent(int eventId, [FromBody] UpdateEventAttendanceRequest req, CancellationToken ct)
+    {
+        var ev = await _db.Events.FirstOrDefaultAsync(e => e.Id == eventId, ct);
+        if (ev == null) return NotFound();
+
+        // Coach guard
+        if (_current.IsCoach && ev.ClassId.HasValue)
+        {
+            var uid = _current.UserId ?? Guid.Empty;
+            var owns = await _db.Classes.AnyAsync(c => c.Id == ev.ClassId && c.CoachId == uid, ct);
+            if (!owns) return Forbid();
+        }
+
+        var map = await _db.EventAttendances
+            .Where(a => a.EventId == eventId)
+            .ToDictionaryAsync(a => a.StudentId, ct);
+
+        foreach (var item in req.Items)
+        {
+            if (!map.TryGetValue(item.StudentId, out var row))
+            {
+                // Yoksa oluştur (özellikle lazy-seed senaryosu)
+                row = new EventAttendance
+                {
+                    EventId = eventId,
+                    StudentId = item.StudentId
+                };
+                _db.EventAttendances.Add(row);
+            }
+
+            row.Status = item.Status;
+            row.Note = item.Note;
+            row.RecordedBy = _current.UserId;
+            row.RecordedAt = DateTime.UtcNow;
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    private async Task LazySeedMissingAttendance(Event ev, CancellationToken ct)
+    {
+        if (ev.ClassId == null) return;
+
+        var studentIds = await _db.ClassStudents
+            .Where(cs => cs.ClassId == ev.ClassId.Value)
+            .Select(cs => cs.StudentId)
+            .ToListAsync(ct);
+
+        var existing = await _db.EventAttendances
+            .Where(a => a.EventId == ev.Id)
+            .Select(a => a.StudentId)
+            .ToListAsync(ct);
+
+        var toAdd = studentIds.Except(existing);
+        foreach (var sid in toAdd)
+        {
+            _db.EventAttendances.Add(new EventAttendance
+            {
+                EventId = ev.Id,
+                StudentId = sid,
+                Status = AttendanceStatus.Unknown
+            });
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 }
