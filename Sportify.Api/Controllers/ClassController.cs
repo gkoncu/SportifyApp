@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Class;
+using Sportify.Infrastructure.Auth;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
@@ -25,7 +26,7 @@ public sealed class ClassController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    [Authorize(Policy = Policies.AdminOrCoach)]
     public async Task<ActionResult<List<ClassListDto>>> Get(CancellationToken ct)
     {
         var q = _db.Classes.AsNoTracking();

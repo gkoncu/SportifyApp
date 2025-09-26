@@ -129,6 +129,8 @@ builder.Services.AddAuthentication(options =>
 });
 
 // -------------------- Uygulama Servisleri --------------------
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped(typeof(ICrudService<>), typeof(CrudService<>));
 
 // CORS

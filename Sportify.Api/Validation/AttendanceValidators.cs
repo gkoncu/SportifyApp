@@ -25,3 +25,16 @@ public sealed class AttendanceUpdateDtoValidator : AbstractValidator<AttendanceU
         RuleFor(x => x.Note).MaximumLength(1000).When(x => x.Note != null);
     }
 }
+
+public sealed class UpdateEventAttendanceRequestValidator : AbstractValidator<UpdateEventAttendanceRequest>
+{
+    public UpdateEventAttendanceRequestValidator()
+    {
+        RuleForEach(x => x.Items).ChildRules(child =>
+        {
+            child.RuleFor(i => i.StudentId).GreaterThan(0);
+            child.RuleFor(i => i.Note).MaximumLength(256);
+            child.RuleFor(i => i.Status).IsInEnum();
+        });
+    }
+}

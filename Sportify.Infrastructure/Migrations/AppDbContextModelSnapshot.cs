@@ -156,27 +156,101 @@ namespace Sportify.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ClassId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime?>("EndAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime>("EventDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Team")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                    b.Property<bool>("IsMandatory")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Events");
+                    b.HasIndex("StartAt");
+
+                    b.HasIndex("ClassId", "StartAt");
+
+                    b.ToTable("Events", (string)null);
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.EventAttendance", b =>
+                {
+                    b.Property<int>("EventId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RecordedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("EventId", "StudentId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("EventAttendances", (string)null);
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.EventMatchDetail", b =>
+                {
+                    b.Property<int>("EventId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AwayScore")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("HomeScore")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OpponentName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("VenueAddress")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("EventMatchDetails", (string)null);
                 });
 
             modelBuilder.Entity("Sportify.Domain.Entities.Match", b =>
@@ -449,6 +523,46 @@ namespace Sportify.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Sportify.Domain.Entities.Event", b =>
+                {
+                    b.HasOne("Sportify.Domain.Entities.ClassEntity", "Class")
+                        .WithMany("Events")
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Class");
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.EventAttendance", b =>
+                {
+                    b.HasOne("Sportify.Domain.Entities.Event", "Event")
+                        .WithMany("Attendances")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Sportify.Domain.Entities.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Event");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.EventMatchDetail", b =>
+                {
+                    b.HasOne("Sportify.Domain.Entities.Event", "Event")
+                        .WithOne("MatchDetail")
+                        .HasForeignKey("Sportify.Domain.Entities.EventMatchDetail", "EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Event");
+                });
+
             modelBuilder.Entity("Sportify.Domain.Entities.Progress", b =>
                 {
                     b.HasOne("Sportify.Domain.Entities.User", "User")
@@ -472,7 +586,16 @@ namespace Sportify.Infrastructure.Migrations
 
             modelBuilder.Entity("Sportify.Domain.Entities.ClassEntity", b =>
                 {
+                    b.Navigation("Events");
+
                     b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.Event", b =>
+                {
+                    b.Navigation("Attendances");
+
+                    b.Navigation("MatchDetail");
                 });
 
             modelBuilder.Entity("Sportify.Domain.Entities.User", b =>

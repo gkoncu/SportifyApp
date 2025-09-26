@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Sportify.Shared.Constants;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,10 +11,25 @@ public class Event
 {
     public int Id { get; set; }
 
-    public string? Team { get; set; }
-    public string Title { get; set; } = null!;
-    public DateTime EventDate { get; set; }
-    public string? Description { get; set; }
+    public int? ClassId { get; set; }
+    public ClassEntity? Class { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public EventType Type { get; set; }      
+    public DateTime StartAt { get; set; }
+    public DateTime? EndAt { get; set; }
+    public bool IsMandatory { get; set; }
+
+    public string? Title { get; set; }
+    public string? Description { get; set; }
+    public string? Notes { get; set; }       
+
+    public Guid CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }  
+
+    public EventMatchDetail? MatchDetail { get; set; }
+
+    public ICollection<EventAttendance> Attendances { get; set; } = new List<EventAttendance>();
+
+    [Obsolete("Use StartAt/EndAt instead")]
+    public DateTime EventDate { get; set; }
 }
