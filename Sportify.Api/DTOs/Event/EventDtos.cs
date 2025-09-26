@@ -48,8 +48,8 @@ public sealed class EventListItemDto
     public int Id { get; set; }
     public int? ClassId { get; set; }
     public EventType Type { get; set; }
-    public DateTime StartAt { get; set; } // UTC
-    public DateTime? EndAt { get; set; }  // UTC
+    public DateTime StartAt { get; set; }
+    public DateTime? EndAt { get; set; }
     public bool IsMandatory { get; set; }
     public string? Title { get; set; }
 }
@@ -73,10 +73,10 @@ public sealed class EventDetailDto : EventListItemDto
 
 public sealed class CreateEventRequest
 {
-    public int? ClassId { get; set; } // null: kulüp/genel
+    public int? ClassId { get; set; }
     public EventType Type { get; set; }
-    public DateTime StartAt { get; set; } // UTC
-    public DateTime? EndAt { get; set; }  // UTC
+    public DateTime StartAt { get; set; }
+    public DateTime? EndAt { get; set; }
     public bool IsMandatory { get; set; }
     public string? Title { get; set; }
     public string? Description { get; set; }
@@ -112,5 +112,5 @@ public sealed class BulkGenerateRequest
 public sealed class BulkGenerateResultDto
 {
     public int CreatedCount { get; set; }
-    public List<DateTime> Skipped { get; set; } = new(); // UTC StartAt listesi
+    public List<DateTime> Skipped { get; set; } = new();
 }
