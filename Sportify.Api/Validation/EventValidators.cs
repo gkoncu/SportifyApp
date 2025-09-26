@@ -67,3 +67,16 @@ public sealed class UpdateEventRequestValidator : AbstractValidator<UpdateEventR
         });
     }
 }
+
+public sealed class BulkGenerateRequestValidator : AbstractValidator<BulkGenerateRequest>
+{
+    public BulkGenerateRequestValidator()
+    {
+        RuleFor(x => x.ClassId).GreaterThan(0);
+        RuleFor(x => x.StartDate).NotEmpty();
+        RuleFor(x => x.EndDate).NotEmpty().GreaterThanOrEqualTo(x => x.StartDate);
+        RuleFor(x => x.DaysOfWeek).NotEmpty();
+        RuleFor(x => x.TitlePattern).MaximumLength(120).When(x => !string.IsNullOrWhiteSpace(x.TitlePattern));
+        RuleForEach(x => x.SkipDates!).NotEmpty().When(x => x.SkipDates != null);
+    }
+}
