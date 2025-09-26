@@ -20,7 +20,7 @@ namespace Sportify.Domain.Entities
 
         public List<User> Students { get; set; } = new();
 
-        public ICollection<Event> Events { get; set; } = new();
+        public ICollection<Event> Events { get; set; } = new List<Event>();
     }
 
 }
