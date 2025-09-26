@@ -151,6 +151,16 @@ namespace Sportify.Infrastructure.Migrations
                 column: "ClassId",
                 principalTable: "Classes",
                 principalColumn: "Id");
+
+            migrationBuilder.Sql(@"
+    UPDATE E
+    SET StartAt = CASE 
+        WHEN E.EventDate IS NOT NULL AND E.EventDate > '1900-01-01' THEN E.EventDate
+        ELSE GETUTCDATE()
+    END
+    FROM Events E
+    WHERE E.StartAt IS NULL OR E.StartAt <= '1900-01-01';
+");
         }
 
         /// <inheritdoc />
