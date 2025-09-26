@@ -33,8 +33,8 @@ public sealed class UpdateEventAttendanceRequestValidator : AbstractValidator<Up
         RuleForEach(x => x.Items).ChildRules(child =>
         {
             child.RuleFor(i => i.StudentId).GreaterThan(0);
-            child.RuleFor(i => i.Note).MaximumLength(256);
             child.RuleFor(i => i.Status).IsInEnum();
+            child.RuleFor(i => i.Note).MaximumLength(256);
         });
     }
 }
