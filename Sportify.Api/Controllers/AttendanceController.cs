@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Attendance;
-using Sportify.Api.DTOs.User;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Infrastructure.Security;
@@ -83,22 +82,44 @@ public sealed class AttendanceController : ControllerBase
         return NoContent();
     }
 
+    // DTO: AttendanceMarkDto { ClassId, DateUtc?, List<int> PresentIds }
     [HttpPost("mark")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> Mark([FromBody] AttendanceMarkDto input, CancellationToken ct)
+    public async Task<IActionResult> Mark([FromBody] AttendanceMarkDto model, CancellationToken ct)
     {
-        var entity = await _db.Attendances.FirstOrDefaultAsync(a => a.Id == input.AttendanceId, ct);
-        if (entity is null) return NotFound();
+        var day = (model.DateUtc ?? DateTime.UtcNow.Date).Date;
+        var dayStart = day;
+        var dayEnd = day.AddDays(1);
 
-        if (User.IsCoach())
+        var studentIds = await _db.Users
+            .Where(u => u.ClassId == model.ClassId)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+
+        var existing = await _db.Attendances
+            .Where(a => a.ClassId == model.ClassId && a.DateUtc >= dayStart && a.DateUtc < dayEnd)
+            .ToListAsync(ct);
+
+        foreach (var sid in studentIds)
         {
-            var me = User.GetUserId();
-            if (me is null) return Forbid();
-            var owns = await _db.Classes.AnyAsync(c => c.Id == entity.ClassId && c.CoachId == me, ct);
-            if (!owns) return Forbid();
+            var present = model.PresentIds.Contains(sid);
+            var att = existing.FirstOrDefault(a => a.StudentId == sid);
+            if (att is null)
+            {
+                _db.Attendances.Add(new Attendance
+                {
+                    ClassId = model.ClassId,
+                    StudentId = sid,
+                    DateUtc = dayStart,
+                    Present = present
+                });
+            }
+            else
+            {
+                att.Present = present;
+            }
         }
 
-        entity.Present = input.Present;
         await _db.SaveChangesAsync(ct);
         return NoContent();
     }
@@ -112,7 +133,6 @@ public sealed class AttendanceController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev == null) return NotFound();
 
-        // Read scoping
         if (!User.IsAdmin())
         {
             if (User.IsCoach())
