@@ -1,22 +1,27 @@
-﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Sportify.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace Sportify.Infrastructure.Persistence.Configurations
+namespace Sportify.Infrastructure.Persistence.Configurations;
+
+public class EventConfiguration : IEntityTypeConfiguration<Event>
 {
-    public class EventConfiguration : IEntityTypeConfiguration<Event>
+    public void Configure(EntityTypeBuilder<Event> b)
     {
-        public void Configure(EntityTypeBuilder<Event> builder)
-        {
-            builder.HasKey(e => e.Id);
-            builder.Property(e => e.Title).IsRequired().HasMaxLength(100);
-            builder.Property(e => e.EventDate).IsRequired();
-            builder.Property(e => e.Team).HasMaxLength(50);
-        }
+        b.ToTable("Events");
+
+        b.HasKey(x => x.Id);
+
+        b.Property(x => x.Title).HasMaxLength(120);
+        b.Property(x => x.Description).HasMaxLength(512);
+        b.Property(x => x.Notes).HasMaxLength(512);
+
+        b.HasOne(x => x.Class)
+         .WithMany(c => c.Events)
+         .HasForeignKey(x => x.ClassId)
+         .OnDelete(DeleteBehavior.NoAction);
+
+        b.HasIndex(x => new { x.ClassId, x.StartAt });
+        b.HasIndex(x => x.StartAt);
     }
 }
