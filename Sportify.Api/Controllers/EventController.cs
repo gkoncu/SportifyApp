@@ -26,7 +26,6 @@ public sealed class EventController : ControllerBase
         _mapper = mapper;
     }
 
-    // === VAR OLAN BASİT LİSTE ===
     // GET /api/Event
     [HttpGet]
     public async Task<ActionResult<IEnumerable<EventListDto>>> GetAll(CancellationToken ct)
@@ -40,7 +39,6 @@ public sealed class EventController : ControllerBase
         return Ok(list);
     }
 
-    // === FİLTRELİ LİSTE (ROTA ÇAKIŞMASI YOK) ===
     // GET /api/Event/search?classId=&from=&to=&type=
     [HttpGet("search")]
     public async Task<ActionResult<List<EventListDto>>> Search(
@@ -60,7 +58,6 @@ public sealed class EventController : ControllerBase
         // Data scoping
         if (User.IsAdmin())
         {
-            // tam erişim
         }
         else if (User.IsCoach())
         {
@@ -70,7 +67,6 @@ public sealed class EventController : ControllerBase
         }
         else
         {
-            // Student: kendi sınıfı + kulüp (null)
             var email = User.FindFirstValue(ClaimTypes.Email);
             var studentClassId = await _db.Users
                 .Where(u => u.Username == email || u.Email == email)
@@ -156,7 +152,6 @@ public sealed class EventController : ControllerBase
 
         await _db.SaveChangesAsync(ct);
 
-        // Mandatory ise yoklama seed
         if (entity.IsMandatory && entity.ClassId.HasValue)
         {
             await SeedAttendanceForClass(entity, ct);
@@ -188,7 +183,6 @@ public sealed class EventController : ControllerBase
             if (!owns) return Forbid();
         }
 
-        // Attendance status'larını koruyoruz
         _mapper.Map(input, entity);
 
         if (entity.Type == EventType.Match)
@@ -198,11 +192,7 @@ public sealed class EventController : ControllerBase
             if (input.MatchDetail != null)
                 _mapper.Map(input.MatchDetail, entity.MatchDetail);
         }
-        else
-        {
-            // Tip Match dışına döndüyse detayları silmek istersen aç:
-            // entity.MatchDetail = null;
-        }
+
 
         await _db.SaveChangesAsync(ct);
         return NoContent();
