@@ -48,7 +48,7 @@ public sealed class EventController : ControllerBase
         [FromQuery] EventType? type,
         CancellationToken ct)
     {
-        var q = _db.Events.AsNoTracking().Include(e => e.Class).AsQueryable();
+        var q = _db.Events.AsNoTracking().AsQueryable();
 
         if (classId.HasValue) q = q.Where(e => e.ClassId == classId.Value);
         if (from.HasValue) q = q.Where(e => e.StartAt >= from.Value);
@@ -58,6 +58,7 @@ public sealed class EventController : ControllerBase
         // Data scoping
         if (User.IsAdmin())
         {
+
         }
         else if (User.IsCoach())
         {
@@ -65,9 +66,9 @@ public sealed class EventController : ControllerBase
             if (me is null) return Forbid();
             q = q.Where(e => e.ClassId == null || (e.Class != null && e.Class.CoachId == me));
         }
-        else
+        else // Student
         {
-            var email = User.FindFirstValue(ClaimTypes.Email);
+            var email = User.GetEmail() ?? User.FindFirst(ClaimTypes.Email)?.Value;
             var studentClassId = await _db.Users
                 .Where(u => u.Username == email || u.Email == email)
                 .Select(u => u.ClassId)
@@ -89,8 +90,8 @@ public sealed class EventController : ControllerBase
     public async Task<ActionResult<EventDetailDto>> GetById(int id, CancellationToken ct)
     {
         var entity = await _db.Events
-            .Include(e => e.MatchDetail)
             .AsNoTracking()
+            .Include(e => e.MatchDetail)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
         if (entity is null) return NotFound();
@@ -110,7 +111,7 @@ public sealed class EventController : ControllerBase
             }
             else
             {
-                var email = User.FindFirstValue(ClaimTypes.Email);
+                var email = User.GetEmail() ?? User.FindFirst(ClaimTypes.Email)?.Value;
                 var studentClassId = await _db.Users
                     .Where(u => u.Username == email || u.Email == email)
                     .Select(u => u.ClassId)
@@ -130,7 +131,6 @@ public sealed class EventController : ControllerBase
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<EventDetailDto>> Create([FromBody] EventCreateDto input, CancellationToken ct)
     {
-        // Coach guard
         if (User.IsCoach() && input.ClassId.HasValue)
         {
             var me = User.GetUserId();
@@ -143,13 +143,12 @@ public sealed class EventController : ControllerBase
         entity.CreatedAt = DateTime.UtcNow;
         entity.CreatedBy = User.GetUserId() ?? Guid.Empty;
 
-        await _db.Events.AddAsync(entity, ct);
-
         if (input.Type == EventType.Match && input.MatchDetail != null)
         {
             entity.MatchDetail = _mapper.Map<EventMatchDetail>(input.MatchDetail);
         }
 
+        await _db.Events.AddAsync(entity, ct);
         await _db.SaveChangesAsync(ct);
 
         if (entity.IsMandatory && entity.ClassId.HasValue)
@@ -187,12 +186,10 @@ public sealed class EventController : ControllerBase
 
         if (entity.Type == EventType.Match)
         {
-            if (entity.MatchDetail is null)
-                entity.MatchDetail = new EventMatchDetail();
+            entity.MatchDetail ??= new EventMatchDetail();
             if (input.MatchDetail != null)
                 _mapper.Map(input.MatchDetail, entity.MatchDetail);
         }
-
 
         await _db.SaveChangesAsync(ct);
         return NoContent();
@@ -233,7 +230,7 @@ public sealed class EventController : ControllerBase
         }
 
         var result = new BulkGenerateResultDto();
-        var created = 0;
+        var toInsert = new List<Event>();
         var n = 0;
 
         for (var date = req.StartDate; date <= req.EndDate; date = date.AddDays(1))
@@ -249,8 +246,7 @@ public sealed class EventController : ControllerBase
                 endUtc = startUtc.AddMinutes(req.DurationMinutes.Value);
 
             var conflict = await _db.Events.AnyAsync(e =>
-                e.ClassId == req.ClassId &&
-                e.StartAt == startUtc, ct);
+                e.ClassId == req.ClassId && e.StartAt == startUtc, ct);
 
             if (conflict)
             {
@@ -263,7 +259,7 @@ public sealed class EventController : ControllerBase
                 ? req.TitlePattern.Replace("{n}", n.ToString())
                 : "Antrenman";
 
-            var ev = new Event
+            toInsert.Add(new Event
             {
                 ClassId = req.ClassId,
                 Type = EventType.Training,
@@ -273,17 +269,23 @@ public sealed class EventController : ControllerBase
                 Title = title,
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = User.GetUserId() ?? Guid.Empty
-            };
-
-            await _db.Events.AddAsync(ev, ct);
-            created++;
-
-            if (ev.IsMandatory)
-                await SeedAttendanceForClass(ev, ct);
+            });
         }
 
-        await _db.SaveChangesAsync(ct);
-        result.CreatedCount = created;
+        if (toInsert.Count > 0)
+        {
+            await _db.Events.AddRangeAsync(toInsert, ct);
+            await _db.SaveChangesAsync(ct);
+
+            var mandatory = toInsert.Where(e => e.IsMandatory && e.ClassId.HasValue).ToList();
+            foreach (var ev in mandatory)
+                await SeedAttendanceForClass(ev, ct);
+
+            if (mandatory.Count > 0)
+                await _db.SaveChangesAsync(ct);
+        }
+
+        result.CreatedCount = toInsert.Count;
         return Ok(result);
     }
 
@@ -301,15 +303,16 @@ public sealed class EventController : ControllerBase
             .Select(a => a.StudentId)
             .ToListAsync(ct);
 
-        var toAdd = studentIds.Except(existing);
-        foreach (var sid in toAdd)
-        {
-            _db.EventAttendances.Add(new EventAttendance
+        var toAdd = studentIds.Except(existing)
+            .Select(sid => new EventAttendance
             {
                 EventId = ev.Id,
                 StudentId = sid,
                 Status = AttendanceStatus.Unknown
-            });
-        }
+            })
+            .ToList();
+
+        if (toAdd.Count > 0)
+            await _db.EventAttendances.AddRangeAsync(toAdd, ct);
     }
 }
