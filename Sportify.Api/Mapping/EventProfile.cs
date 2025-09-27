@@ -10,32 +10,30 @@ public sealed class EventProfile : Profile
     public EventProfile()
     {
         // Entity -> DTO
-        CreateMap<Event, EventListDto>();
-        CreateMap<Event, EventDetailDto>();
+        CreateMap<Event, EventListDto>()
+            .ForMember(d => d.StartTime, opt => opt.MapFrom(s => s.StartAt))
+            .ForMember(d => d.EndTime, opt => opt.MapFrom(s => s.EndAt));
 
-        // DTO -> Entity
-        CreateMap<EventCreateDto, Event>(MemberList.None)
-            .ForMember(d => d.Id, o => o.Ignore());
-        CreateMap<EventUpdateDto, Event>(MemberList.None)
-            .ForMember(d => d.Id, o => o.Ignore());
-
-        CreateMap<Event, EventListItemDto>();
         CreateMap<Event, EventDetailDto>()
-            .ForMember(d => d.MatchDetail, opt =>
-                opt.MapFrom(s => s.MatchDetail));
+            .ForMember(d => d.StartTime, opt => opt.MapFrom(s => s.StartAt))
+            .ForMember(d => d.EndTime, opt => opt.MapFrom(s => s.EndAt))
+            .ForMember(d => d.MatchDetail, opt => opt.MapFrom(s => s.MatchDetail));
 
         CreateMap<EventMatchDetail, MatchDetailDto>().ReverseMap();
 
-        CreateMap<CreateEventRequest, Event>()
+        // DTO -> Entity
+        CreateMap<EventCreateDto, Event>()
             .ForMember(d => d.Id, opt => opt.Ignore())
             .ForMember(d => d.CreatedAt, opt => opt.Ignore())
-            .ForMember(d => d.CreatedBy, opt => opt.Ignore());
+            .ForMember(d => d.CreatedBy, opt => opt.Ignore())
+            .ForMember(d => d.StartAt, opt => opt.MapFrom(s => s.StartTime))
+            .ForMember(d => d.EndAt, opt => opt.MapFrom(s => s.EndTime));
 
-        CreateMap<UpdateEventRequest, Event>()
-            .ForAllMembers(opt => opt.Condition((src, _, value) => value != null && !(value is string s && s == null)));
+        CreateMap<EventUpdateDto, Event>()
+            .ForMember(d => d.StartAt, opt => opt.MapFrom(s => s.StartTime))
+            .ForMember(d => d.EndAt, opt => opt.MapFrom(s => s.EndTime));
 
         CreateMap<EventAttendance, EventAttendanceItemDto>()
             .ForMember(d => d.StudentName, opt => opt.Ignore());
-
     }
 }

@@ -16,7 +16,6 @@ public sealed class AttendanceController(IHttpClientFactory http, ILogger<Attend
 
     public async Task<IActionResult> Index()
     {
-        // TODO: teacher ise sadece kendi sınıflarını çek
         var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("/api/Class") ?? new();
         return View(classes);
     }

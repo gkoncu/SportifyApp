@@ -5,51 +5,10 @@ namespace Sportify.Api.DTOs.Event;
 public sealed class EventListDto
 {
     public int Id { get; set; }
-    public string Title { get; set; } = "";
-    public DateTime StartTime { get; set; }
-    public DateTime EndTime { get; set; }
-    public int? ClassId { get; set; }
-}
-
-public sealed class EventDetailDto
-{
-    public int Id { get; set; }
-    public string Title { get; set; } = "";
-    public string? Description { get; set; }
-    public DateTime StartTime { get; set; }
-    public DateTime EndTime { get; set; }
-    public int? ClassId { get; set; }
-    public int? CoachId { get; set; }
-}
-
-public sealed class EventCreateDto
-{
-    public string Title { get; set; } = "";
-    public string? Description { get; set; }
-    public DateTime StartTime { get; set; }
-    public DateTime EndTime { get; set; }
-    public int? ClassId { get; set; }
-    public int? CoachId { get; set; }
-}
-
-public sealed class EventUpdateDto
-{
-    public int Id { get; set; }
-    public string Title { get; set; } = "";
-    public string? Description { get; set; }
-    public DateTime StartTime { get; set; }
-    public DateTime EndTime { get; set; }
-    public int? ClassId { get; set; }
-    public int? CoachId { get; set; }
-}
-
-public sealed class EventListItemDto
-{
-    public int Id { get; set; }
     public int? ClassId { get; set; }
     public EventType Type { get; set; }
-    public DateTime StartAt { get; set; }
-    public DateTime? EndAt { get; set; }
+    public DateTime StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
     public bool IsMandatory { get; set; }
     public string? Title { get; set; }
 }
@@ -62,8 +21,15 @@ public sealed class MatchDetailDto
     public string? VenueAddress { get; set; }
 }
 
-public sealed class EventDetailDto : EventListItemDto
+public sealed class EventDetailDto
 {
+    public int Id { get; set; }
+    public int? ClassId { get; set; }
+    public EventType Type { get; set; }
+    public DateTime StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
+    public bool IsMandatory { get; set; }
+    public string? Title { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }
     public Guid CreatedBy { get; set; }
@@ -71,25 +37,27 @@ public sealed class EventDetailDto : EventListItemDto
     public MatchDetailDto? MatchDetail { get; set; }
 }
 
-public sealed class CreateEventRequest
+public sealed class EventCreateDto
 {
     public int? ClassId { get; set; }
-    public EventType Type { get; set; }
-    public DateTime StartAt { get; set; }
-    public DateTime? EndAt { get; set; }
-    public bool IsMandatory { get; set; }
+    public EventType Type { get; set; } = EventType.Training;
+    public DateTime StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
+    public bool IsMandatory { get; set; } = false;
     public string? Title { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }
     public MatchDetailDto? MatchDetail { get; set; }
 }
 
-public sealed class UpdateEventRequest
+public sealed class EventUpdateDto
 {
-    public EventType? Type { get; set; }
-    public DateTime? StartAt { get; set; }
-    public DateTime? EndAt { get; set; }
-    public bool? IsMandatory { get; set; }
+    public int Id { get; set; }
+    public int? ClassId { get; set; }
+    public EventType Type { get; set; } = EventType.Training;
+    public DateTime StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
+    public bool IsMandatory { get; set; } = false;
     public string? Title { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }

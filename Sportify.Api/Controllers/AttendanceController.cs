@@ -4,10 +4,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Attendance;
-using Sportify.Api.DTOs.User;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
+using System.Security.Claims;
 
 namespace Sportify.Api.Controllers;
 
@@ -18,18 +19,16 @@ public sealed class AttendanceController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
-    private readonly ICurrentUser _current;
 
-    public AttendanceController(AppDbContext db, IMapper mapper, ICurrentUser current)
+    public AttendanceController(AppDbContext db, IMapper mapper)
     {
         _db = db; _mapper = mapper;
-        _current = current;
     }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AttendanceListDto>>> GetAll(CancellationToken ct)
     {
-        var list = await _db.Set<Attendance>()
+        var list = await _db.Attendances
             .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .ProjectTo<AttendanceListDto>(_mapper.ConfigurationProvider)
@@ -41,20 +40,18 @@ public sealed class AttendanceController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<AttendanceDetailDto>> GetById(int id, CancellationToken ct)
     {
-        var dto = await _db.Set<Attendance>()
-            .AsNoTracking()
-            .Where(x => x.Id == id)
-            .ProjectTo<AttendanceDetailDto>(_mapper.ConfigurationProvider)
-            .FirstOrDefaultAsync(ct);
+        var entity = await _db.Attendances.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
 
-        return dto is null ? NotFound() : Ok(dto);
+        var dto = _mapper.Map<AttendanceDetailDto>(entity);
+        return Ok(dto);
     }
 
     [HttpPost]
     public async Task<ActionResult<AttendanceDetailDto>> Create(AttendanceCreateDto input, CancellationToken ct)
     {
         var entity = _mapper.Map<Attendance>(input);
-        _db.Set<Attendance>().Add(entity);
+        _db.Attendances.Add(entity);
         await _db.SaveChangesAsync(ct);
 
         var dto = _mapper.Map<AttendanceDetailDto>(entity);
@@ -65,7 +62,8 @@ public sealed class AttendanceController : ControllerBase
     public async Task<IActionResult> Update(int id, AttendanceUpdateDto input, CancellationToken ct)
     {
         if (id != input.Id) return BadRequest();
-        var entity = await _db.Set<Attendance>().FirstOrDefaultAsync(x => x.Id == id, ct);
+
+        var entity = await _db.Attendances.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
         _mapper.Map(input, entity);
@@ -76,15 +74,17 @@ public sealed class AttendanceController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var entity = await _db.Set<Attendance>().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var entity = await _db.Attendances.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
-        _db.Set<Attendance>().Remove(entity);
+        _db.Attendances.Remove(entity);
         await _db.SaveChangesAsync(ct);
         return NoContent();
     }
 
+    // DTO: AttendanceMarkDto { ClassId, DateUtc?, List<int> PresentIds }
     [HttpPost("mark")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<IActionResult> Mark([FromBody] AttendanceMarkDto model, CancellationToken ct)
     {
         var day = (model.DateUtc ?? DateTime.UtcNow.Date).Date;
@@ -124,24 +124,7 @@ public sealed class AttendanceController : ControllerBase
         return NoContent();
     }
 
-    [HttpGet("students/{classId:int}")]
-    public async Task<ActionResult<IEnumerable<UserMiniDto>>> GetStudentsForClass(int classId, CancellationToken ct)
-    {
-        var list = await _db.Users
-            .AsNoTracking()
-            .Where(u => u.ClassId == classId)
-            .OrderBy(u => u.Username)
-            .Select(u => new UserMiniDto
-            {
-                Id = u.Id,
-                DisplayName = string.IsNullOrWhiteSpace(u.Username) ? u.Email : u.Username,
-                ClassId = u.ClassId
-            })
-            .ToListAsync(ct);
-
-        return Ok(list);
-    }
-
+    // GET /api/Attendance/event/{eventId}
     [HttpGet("event/{eventId:int}")]
     public async Task<ActionResult<EventAttendanceListDto>> GetByEvent(int eventId, CancellationToken ct)
     {
@@ -150,36 +133,32 @@ public sealed class AttendanceController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev == null) return NotFound();
 
-        // Yetki kontrolü (read)
-        if (!_current.IsAdmin)
+        if (!User.IsAdmin())
         {
-            if (_current.IsCoach)
+            if (User.IsCoach())
             {
                 if (ev.ClassId != null)
                 {
-                    var uid = _current.UserId ?? Guid.Empty;
-                    var owns = await _db.Classes.AnyAsync(c => c.Id == ev.ClassId && c.CoachId == uid, ct);
+                    var me = User.GetUserId();
+                    if (me is null) return Forbid();
+                    var owns = await _db.Classes.AnyAsync(c => c.Id == ev.ClassId && c.CoachId == me, ct);
                     if (!owns) return Forbid();
                 }
             }
             else
             {
-                // Student: kendi sınıfı + genel
-                var studentIntId = await _db.Users
-                    .Where(u => u.Guid == _current.UserId)
-                    .Select(u => u.Id)
+                var email = User.FindFirstValue(ClaimTypes.Email);
+                var studentClassId = await _db.Users
+                    .Where(u => u.Username == email || u.Email == email)
+                    .Select(u => u.ClassId)
                     .FirstOrDefaultAsync(ct);
 
-                if (ev.ClassId != null)
-                {
-                    var inClass = await _db.ClassStudents
-                        .AnyAsync(cs => cs.ClassId == ev.ClassId && cs.StudentId == studentIntId, ct);
-                    if (!inClass) return Forbid();
-                }
+                if (ev.ClassId != null && studentClassId != ev.ClassId)
+                    return Forbid();
             }
         }
 
-        // Lazy-seed (mandatory ve eksik öğrenci var ise)
+        // Lazy-seed
         if (ev.IsMandatory && ev.ClassId != null)
         {
             await LazySeedMissingAttendance(ev, ct);
@@ -216,11 +195,11 @@ public sealed class AttendanceController : ControllerBase
         var ev = await _db.Events.FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev == null) return NotFound();
 
-        // Coach guard
-        if (_current.IsCoach && ev.ClassId.HasValue)
+        if (User.IsCoach() && ev.ClassId.HasValue)
         {
-            var uid = _current.UserId ?? Guid.Empty;
-            var owns = await _db.Classes.AnyAsync(c => c.Id == ev.ClassId && c.CoachId == uid, ct);
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+            var owns = await _db.Classes.AnyAsync(c => c.Id == ev.ClassId && c.CoachId == me, ct);
             if (!owns) return Forbid();
         }
 
@@ -232,7 +211,6 @@ public sealed class AttendanceController : ControllerBase
         {
             if (!map.TryGetValue(item.StudentId, out var row))
             {
-                // Yoksa oluştur (özellikle lazy-seed senaryosu)
                 row = new EventAttendance
                 {
                     EventId = eventId,
@@ -243,7 +221,7 @@ public sealed class AttendanceController : ControllerBase
 
             row.Status = item.Status;
             row.Note = item.Note;
-            row.RecordedBy = _current.UserId;
+            row.RecordedBy = User.GetUserId();
             row.RecordedAt = DateTime.UtcNow;
         }
 
@@ -255,9 +233,9 @@ public sealed class AttendanceController : ControllerBase
     {
         if (ev.ClassId == null) return;
 
-        var studentIds = await _db.ClassStudents
-            .Where(cs => cs.ClassId == ev.ClassId.Value)
-            .Select(cs => cs.StudentId)
+        var studentIds = await _db.Users
+            .Where(u => u.ClassId == ev.ClassId.Value)
+            .Select(u => u.Id)
             .ToListAsync(ct);
 
         var existing = await _db.EventAttendances

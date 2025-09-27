@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Auth;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
 using System.Security.Claims;
 
@@ -18,16 +19,19 @@ namespace Sportify.Api.Controllers
         [HttpGet("profile")]
         public IActionResult GetProfile()
         {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var username = User.Identity?.Name;
-            var role = User.FindFirstValue(ClaimTypes.Role);
+            var email = User.GetEmail();
+            var idRaw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             return Ok(new
             {
-                userId,
-                username,
-                role,
-                message = "Kullanıcının profil bilgileri"
+                userId = idRaw,
+                email,
+                roles = new
+                {
+                    admin = User.IsAdmin(),
+                    coach = User.IsCoach(),
+                    student = User.IsStudent()
+                }
             });
         }
 
