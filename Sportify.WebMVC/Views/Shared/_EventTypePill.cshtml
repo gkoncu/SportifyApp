@@ -1,0 +1,19 @@
+﻿@model Sportify.Shared.Constants.EventType
+@{
+    var text = Model switch
+    {
+        Sportify.Shared.Constants.EventType.Training => "Antrenman",
+        Sportify.Shared.Constants.EventType.Match => "Maç",
+        Sportify.Shared.Constants.EventType.Other => "Etkinlik",
+        _ => "Etkinlik"
+    };
+
+    var css = Model switch
+    {
+        Sportify.Shared.Constants.EventType.Training => "badge rounded-pill text-bg-primary",
+        Sportify.Shared.Constants.EventType.Match => "badge rounded-pill text-bg-danger",
+        Sportify.Shared.Constants.EventType.Other => "badge rounded-pill text-bg-secondary",
+        _ => "badge rounded-pill text-bg-secondary"
+    };
+}
+<span class="@css">@text</span>
