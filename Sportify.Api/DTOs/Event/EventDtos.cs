@@ -25,20 +25,15 @@ public sealed class EventDetailDto
 {
     public int Id { get; set; }
     public int? ClassId { get; set; }
-
     public EventType Type { get; set; }
     public DateTime StartTime { get; set; }
     public DateTime? EndTime { get; set; }
-
     public bool IsMandatory { get; set; }
-
     public string? Title { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }
-
     public Guid CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; }
-
     public MatchDetailDto? MatchDetail { get; set; }
 }
 
@@ -49,11 +44,9 @@ public sealed class EventCreateDto
     public DateTime StartTime { get; set; }
     public DateTime? EndTime { get; set; }
     public bool IsMandatory { get; set; } = false;
-
     public string? Title { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }
-
     public MatchDetailDto? MatchDetail { get; set; }
 }
 
@@ -65,11 +58,9 @@ public sealed class EventUpdateDto
     public DateTime StartTime { get; set; }
     public DateTime? EndTime { get; set; }
     public bool IsMandatory { get; set; } = false;
-
     public string? Title { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }
-
     public MatchDetailDto? MatchDetail { get; set; }
 }
 
@@ -78,11 +69,9 @@ public sealed class BulkGenerateRequest
     public int ClassId { get; set; }
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
-
     public List<DayOfWeek> DaysOfWeek { get; set; } = new();
     public TimeOnly TimeOfDay { get; set; }
     public int? DurationMinutes { get; set; }
-
     public bool IsMandatory { get; set; } = false;
     public string? TitlePattern { get; set; }
     public List<DateOnly>? SkipDates { get; set; }
