@@ -1,5 +1,7 @@
-﻿using Sportify.Shared.Constants;
-using System.Security.Claims;
+﻿using System.Security.Claims;
+using Sportify.Shared.Constants;
+
+namespace Sportify.Infrastructure.Security;
 
 public static class UserExtensions
 {
@@ -23,9 +25,6 @@ public static class UserExtensions
     {
         if (user == null) return null;
         var email = user.FindFirst(ClaimTypes.Email)?.Value;
-        if (!string.IsNullOrWhiteSpace(email)) return email;
-
-        var name = user.FindFirst(ClaimTypes.Name)?.Value;
-        return string.IsNullOrWhiteSpace(name) ? null : name;
+        return string.IsNullOrWhiteSpace(email) ? null : email;
     }
 }
