@@ -8,13 +8,14 @@ public sealed class EventCreateDtoValidator : AbstractValidator<EventCreateDto>
 {
     public EventCreateDtoValidator()
     {
+        RuleFor(x => x.StartTime).NotEmpty();
+        RuleFor(x => x.EndTime)
+            .Must((m, end) => !end.HasValue || end > m.StartTime)
+            .WithMessage("EndTime, StartTime'dan büyük olmalı.");
+
         RuleFor(x => x.Title).MaximumLength(150);
         RuleFor(x => x.Description).MaximumLength(512);
         RuleFor(x => x.Notes).MaximumLength(512);
-
-        RuleFor(x => x.StartTime).NotEmpty();
-        RuleFor(x => x).Must(x => !x.EndTime.HasValue || x.EndTime > x.StartTime)
-            .WithMessage("EndTime, StartTime'dan büyük olmalı.");
 
         RuleFor(x => x.Type).IsInEnum();
 
@@ -32,13 +33,14 @@ public sealed class EventUpdateDtoValidator : AbstractValidator<EventUpdateDto>
     {
         RuleFor(x => x.Id).GreaterThan(0);
 
+        RuleFor(x => x.StartTime).NotEmpty();
+        RuleFor(x => x.EndTime)
+            .Must((m, end) => !end.HasValue || end > m.StartTime)
+            .WithMessage("EndTime, StartTime'dan büyük olmalı.");
+
         RuleFor(x => x.Title).MaximumLength(150);
         RuleFor(x => x.Description).MaximumLength(512);
         RuleFor(x => x.Notes).MaximumLength(512);
-
-        RuleFor(x => x.StartTime).NotEmpty();
-        RuleFor(x => x).Must(x => !x.EndTime.HasValue || x.EndTime > x.StartTime)
-            .WithMessage("EndTime, StartTime'dan büyük olmalı.");
 
         RuleFor(x => x.Type).IsInEnum();
 
@@ -55,15 +57,12 @@ public sealed class BulkGenerateRequestValidator : AbstractValidator<BulkGenerat
     public BulkGenerateRequestValidator()
     {
         RuleFor(x => x.ClassId).GreaterThan(0);
-
         RuleFor(x => x.StartDate).NotEmpty();
         RuleFor(x => x.EndDate).NotEmpty().GreaterThanOrEqualTo(x => x.StartDate);
-
         RuleFor(x => x.DaysOfWeek).NotEmpty();
         RuleFor(x => x.TitlePattern)
             .MaximumLength(120)
             .When(x => !string.IsNullOrWhiteSpace(x.TitlePattern));
-
         RuleForEach(x => x.SkipDates!)
             .NotEmpty()
             .When(x => x.SkipDates != null);
