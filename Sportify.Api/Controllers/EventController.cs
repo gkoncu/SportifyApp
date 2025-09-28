@@ -66,7 +66,7 @@ public sealed class EventController : ControllerBase
             if (me is null) return Forbid();
             q = q.Where(e => e.ClassId == null || (e.Class != null && e.Class.CoachId == me));
         }
-        else // Student
+        else
         {
             var email = User.GetEmail() ?? User.FindFirst(ClaimTypes.Email)?.Value;
             var studentClassId = await _db.Users
@@ -131,6 +131,7 @@ public sealed class EventController : ControllerBase
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<EventDetailDto>> Create([FromBody] EventCreateDto input, CancellationToken ct)
     {
+        // Coach guard
         if (User.IsCoach() && input.ClassId.HasValue)
         {
             var me = User.GetUserId();
@@ -144,9 +145,7 @@ public sealed class EventController : ControllerBase
         entity.CreatedBy = User.GetUserId() ?? Guid.Empty;
 
         if (input.Type == EventType.Match && input.MatchDetail != null)
-        {
             entity.MatchDetail = _mapper.Map<EventMatchDetail>(input.MatchDetail);
-        }
 
         await _db.Events.AddAsync(entity, ct);
         await _db.SaveChangesAsync(ct);
@@ -233,6 +232,8 @@ public sealed class EventController : ControllerBase
         var toInsert = new List<Event>();
         var n = 0;
 
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
         for (var date = req.StartDate; date <= req.EndDate; date = date.AddDays(1))
         {
             if (!req.DaysOfWeek.Contains(date.DayOfWeek)) continue;
@@ -284,6 +285,8 @@ public sealed class EventController : ControllerBase
             if (mandatory.Count > 0)
                 await _db.SaveChangesAsync(ct);
         }
+
+        await tx.CommitAsync(ct);
 
         result.CreatedCount = toInsert.Count;
         return Ok(result);
