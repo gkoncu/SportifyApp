@@ -1,6 +1,6 @@
-﻿@using Sportify.Shared.Constants
+﻿@* @using Sportify.Shared.Constants
 @using Sportify.WebMVC.HtmlHelpers
-@model IEnumerable<Sportify.Api.DTOs.Event.EventListDto>
+
 
 @{
     ViewData["Title"] = "Sınıf Detayları";
@@ -82,11 +82,4 @@
                 </div>
             }
         }
-    </div>
-</div>
-
-<div class="text-end">
-    <a class="btn btn-link" href="@(Url.Action("Schedule", "ClassInfo", new { classId = classId }))">
-        Tüm programı göster →
-    </a>
-</div>
+ *@
