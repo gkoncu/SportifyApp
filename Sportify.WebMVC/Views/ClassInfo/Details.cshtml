@@ -1,94 +1,92 @@
-﻿@model Sportify.WebMVC.Controllers.ClassDetailsVm
+﻿@using Sportify.Shared.Constants
+@using Sportify.WebMVC.HtmlHelpers
+@model IEnumerable<Sportify.Api.DTOs.Event.EventListDto>
+
 @{
-    ViewData["Title"] = "Sınıf Detayı";
+    ViewData["Title"] = "Sınıf Detayları";
+    var classId = ViewBag.ClassId as int?;
+    var canManage = User.IsInRole("Admin") || User.IsInRole("Coach");
 }
 
-<h2 class="mb-1">@Model.Class.Name</h2>
-<div class="mb-3 text-muted">
-    @if (Model.Class.CoachId is Guid cid)
-    {
-        <span>
-            Koç:
-            <a asp-controller="People" asp-action="Coach" asp-route-id="@cid">
-                @((Model.Coach?.Email) ?? "Detay")
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h2 class="mb-0">Sınıf Detayları</h2>
+
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="@(Url.Action("Schedule", "ClassInfo", new { classId = classId }))">
+            Programı Gör
+        </a>
+        @if (canManage && classId.HasValue)
+        {
+            <a class="btn btn-primary" href="@(Url.Action("CreateEvent", "ClassInfo", new { classId = classId }))">
+                + Yeni Etkinlik
             </a>
-        </span>
-    }
-    else
-    {
-        <span>Koç: (Atanmamış)</span>
-    }
-
-    @if (User.IsInRole("admin"))
-    {
-        <a class="btn btn-sm btn-outline-secondary ms-2"
-           asp-controller="ClassInfo" asp-action="AssignCoach" asp-route-id="@Model.Class.Id">
-            Koç Ata/Kaldır
-        </a>
-
-        <a asp-controller="People"
-           asp-action="CreateStudent"
-           asp-route-classId="@Model.Class.Id"
-           class="btn btn-sm btn-success">
-            Öğrenci Ekle
-        </a>
-    }
-</div>
-
-<div class="row g-3 mb-3">
-    <div class="col-md-3">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body">
-                <div class="text-muted small">Öğrenci Sayısı</div>
-                <div class="fs-4 fw-semibold">@Model.Students.Count</div>
-            </div>
-        </div>
+            <a class="btn btn-outline-primary" href="@(Url.Action("BulkGenerate", "ClassInfo", new { classId = classId }))">
+                Toplu Program Üret
+            </a>
+        }
     </div>
 </div>
 
-<div class="d-flex gap-2 mb-3">
-    <a class="btn btn-outline-primary"
-       asp-controller="Attendance" asp-action="Today" asp-route-classId="@Model.Class.Id">
-        Yoklamaya Git
-    </a>
-    <a class="btn btn-outline-secondary"
-       asp-controller="Payment" asp-action="Index" asp-route-classId="@Model.Class.Id">
-        Ödemeleri Gör
-    </a>
+<!-- Yaklaşan 5 etkinlik -->
+<div class="card mb-4">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <strong>Yaklaşan Etkinlikler</strong>
+        <small class="text-muted">En fazla 5 öğe gösterilir</small>
+    </div>
+    <div class="list-group list-group-flush">
+        @if (Model == null || !Model.Any())
+        {
+            <div class="list-group-item text-muted">Kayıt bulunamadı.</div>
+        }
+        else
+        {
+            foreach (var e in Model.Take(5))
+            {
+                <div class="list-group-item">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="me-3">
+                            <div class="fw-semibold">
+                                @Html.LocalDateTime(e.StartTime)
+                                @if (e.EndTime.HasValue)
+                                {
+                                    @: - @Html.LocalDateTime(e.EndTime.Value)
+                                }
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                @await Html.PartialAsync("_EventTypePill", e.Type)
+                                @await Html.PartialAsync("_MandatoryBadge", e.IsMandatory)
+                                @if (!string.IsNullOrWhiteSpace(e.Title))
+                                {
+                                    <span class="text-muted">• @e.Title</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <a class="btn btn-sm btn-outline-secondary"
+                               href="@(Url.Action("Detail", "Event", new { id = e.Id }))">Detay</a>
+
+                            @if (canManage)
+                            {
+                                <a class="btn btn-sm btn-outline-success"
+                                   href="@(Url.Action("Event", "Attendance", new { eventId = e.Id }))">Yoklama</a>
+
+                                <a class="btn btn-sm btn-outline-primary"
+                                   href="@(Url.Action("EditEvent", "ClassInfo", new { eventId = e.Id }))">Düzenle</a>
+
+                                <a class="btn btn-sm btn-outline-danger"
+                                   href="@(Url.Action("DeleteEvent", "ClassInfo", new { eventId = e.Id }))">Sil</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
 </div>
 
-<h5>Öğrenciler</h5>
-@if (Model.Students?.Any() == true)
-{
-    <thead>
-        <tr>
-            <th>Ad Soyad</th>
-            <th>Email</th>
-            <th style="width:160px;">İşlemler</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var s in Model.Students)
-        {
-            <tr>
-                <td>@s.DisplayName</td>
-                <td>@(string.IsNullOrWhiteSpace(s.Email) ? "-" : s.Email)</td>
-                <td>
-                    <a asp-controller="People"
-                       asp-action="StudentDetails"
-                       asp-route-id="@s.Id"
-                       class="btn btn-sm btn-outline-secondary">Detay</a>
-
-                    <a asp-controller="People"
-                       asp-action="StudentEdit"
-                       asp-route-id="@s.Id"
-                       class="btn btn-sm btn-primary ms-1">Düzenle</a>
-                </td>
-            </tr>
-        }
-    </tbody>
-}
-else
-{
-    <div class="alert alert-light border">Bu sınıfta henüz öğrenci yok.</div>
-}
+<div class="text-end">
+    <a class="btn btn-link" href="@(Url.Action("Schedule", "ClassInfo", new { classId = classId }))">
+        Tüm programı göster →
+    </a>
+</div>
