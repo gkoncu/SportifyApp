@@ -32,7 +32,10 @@ builder.Host.UseSerilog();
 // -------------------- Services --------------------
 builder.Services.AddProblemDetails();
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(opt =>
+{
+    opt.Filters.Add(new Sportify.Api.Filters.UtcDateTimeInputFilter());
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization(options => 
 options.AddPolicy(Policies.AdminOrCoach, policy => 
@@ -202,6 +205,8 @@ app.UseHttpsRedirection();
 // app.UseCors("Default"); // CORS için
 
 app.UseStaticFiles();
+
+app.UseMiddleware<Sportify.Api.Middlewares.ProblemDetailsMiddleware>();
 
 app.UseRouting();
 app.UseAuthentication();

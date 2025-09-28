@@ -1,0 +1,126 @@
+﻿@* @using Sportify.Shared.Constants
+@using Sportify.WebMVC.HtmlHelpers
+@model IEnumerable<Sportify.Api.DTOs.Event.EventListDto>
+
+@{
+    ViewData["Title"] = "Sınıf Programı";
+    var classId = ViewBag.ClassId as int?;
+    var from = ViewBag.From as DateTime?;
+    var to = ViewBag.To as DateTime?;
+    var type = ViewBag.Type as EventType?;
+    var canManage = User.IsInRole("Admin") || User.IsInRole("Coach");
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h2 class="mb-0">Sınıf Programı</h2>
+
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="@(Url.Action("Details", "ClassInfo", new { classId = classId }))">
+            Sınıf Detayına Dön
+        </a>
+        @if (canManage && classId.HasValue)
+        {
+            <a class="btn btn-primary" href="@(Url.Action("CreateEvent", "ClassInfo", new { classId = classId }))">
+                + Yeni Etkinlik
+            </a>
+            <a class="btn btn-outline-primary" href="@(Url.Action("BulkGenerate", "ClassInfo", new { classId = classId }))">
+                Toplu Program Üret
+            </a>
+        }
+    </div>
+</div>
+
+<!-- Filtre -->
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <input type="hidden" name="classId" value="@classId" />
+
+            <div class="col-md-3">
+                <label class="form-label">Başlangıç</label>
+                <input type="datetime-local" class="form-control" name="from"
+                       value="@(from?.ToLocalTime().ToString("yyyy-MM-ddTHH:mm") ?? string.Empty)">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Bitiş</label>
+                <input type="datetime-local" class="form-control" name="to"
+                       value="@(to?.ToLocalTime().ToString("yyyy-MM-ddTHH:mm") ?? string.Empty)">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Tür</label>
+                <select name="type" class="form-select">
+                    <option value="">Hepsi</option>
+                    <option value="@((int)EventType.Training)" selected="@(type == EventType.Training ? "selected" : null)">Antrenman</option>
+                    <option value="@((int)EventType.Match)" selected="@(type == EventType.Match ? "selected" : null)">Maç</option>
+                    <option value="@((int)EventType.Other)" selected="@(type == EventType.Other ? "selected" : null)">Etkinlik</option>
+                </select>
+            </div>
+
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-outline-secondary w-100">Filtrele</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Liste -->
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 200px;">Tarih / Saat</th>
+                    <th>Başlık</th>
+                    <th style="width: 160px;">Tür</th>
+                    <th style="width: 120px;">Durum</th>
+                    <th style="width: 260px;" class="text-end">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model == null || !Model.Any())
+                {
+                    <tr><td colspan="5" class="text-muted p-4">Kayıt bulunamadı.</td></tr>
+                }
+                else
+                {
+                    foreach (var e in Model.OrderBy(x => x.StartTime))
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">@Html.LocalDateTime(e.StartTime)</div>
+                                <div class="text-muted small">@Html.LocalDateTimeOrDash(e.EndTime)</div>
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(e.Title))
+                                {
+                                    @e.Title
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td>@await Html.PartialAsync("_EventTypePill", e.Type)</td>
+                            <td>@await Html.PartialAsync("_MandatoryBadge", e.IsMandatory)</td>
+                            <td class="text-end">
+                                <div class="btn-group">
+                                    <a class="btn btn-sm btn-outline-secondary" href="@(Url.Action("Detail", "Event", new { id = e.Id }))">Detay</a>
+
+                                    @if (canManage)
+                                    {
+                                        <a class="btn btn-sm btn-outline-success" href="@(Url.Action("Event", "Attendance", new { eventId = e.Id }))">Yoklama</a>
+                                        <a class="btn btn-sm btn-outline-primary" href="@(Url.Action("EditEvent", "ClassInfo", new { eventId = e.Id }))">Düzenle</a>
+                                        <a class="btn btn-sm btn-outline-danger" href="@(Url.Action("DeleteEvent", "ClassInfo", new { eventId = e.Id }))">Sil</a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+ *@
