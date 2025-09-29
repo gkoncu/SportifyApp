@@ -1,5 +1,4 @@
-﻿using AutoMapper;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Event;
@@ -16,16 +15,20 @@ namespace Sportify.Api.Controllers;
 public sealed class EventController : ControllerBase
 {
     private readonly AppDbContext _db;
-    private readonly IMapper _mapper;
 
-    public EventController(AppDbContext db, IMapper mapper)
+    public EventController(AppDbContext db)
     {
         _db = db;
-        _mapper = mapper;
     }
 
+    // GET /api/Event?classId=&from=&to=&type=
     [HttpGet]
-    public async Task<ActionResult<List<EventListItemDto>>> Search([FromQuery] int? classId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? type, CancellationToken ct)
+    public async Task<ActionResult<List<EventListDto>>> Search(
+        [FromQuery] int? classId,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        [FromQuery] int? type,
+        CancellationToken ct)
     {
         var q = _db.Events.AsNoTracking().Where(e => e.IsActive);
 
@@ -36,13 +39,13 @@ public sealed class EventController : ControllerBase
 
         var list = await q
             .OrderBy(e => e.StartAt)
-            .Select(e => new EventListItemDto
+            .Select(e => new EventListDto
             {
                 Id = e.Id,
                 ClassId = e.ClassId,
                 Type = e.Type,
-                StartAt = e.StartAt,
-                EndAt = e.EndAt,
+                StartTime = e.StartAt,
+                EndTime = e.EndAt,
                 IsMandatory = e.IsMandatory,
                 Title = e.Title
             })
@@ -60,23 +63,61 @@ public sealed class EventController : ControllerBase
             .Include(x => x.MatchDetail)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
-        if (e == null) return NotFound();
+        if (e is null) return NotFound();
 
-        var dto = _mapper.Map<EventDetailDto>(e);
+        var dto = new EventDetailDto
+        {
+            Id = e.Id,
+            ClassId = e.ClassId,
+            Type = e.Type,
+            StartTime = e.StartAt,
+            EndTime = e.EndAt,
+            IsMandatory = e.IsMandatory,
+            Title = e.Title,
+            Description = e.Description,
+            Notes = e.Notes,
+            CreatedBy = e.CreatedBy,
+            CreatedAt = e.CreatedAt,
+            MatchDetail = e.MatchDetail is null ? null : new MatchDetailDto
+            {
+                OpponentName = e.MatchDetail.OpponentName,
+                HomeScore = e.MatchDetail.HomeScore,
+                AwayScore = e.MatchDetail.AwayScore,
+                VenueAddress = e.MatchDetail.VenueAddress
+            }
+        };
+
         return Ok(dto);
     }
 
     // POST /api/Event
     [HttpPost]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<ActionResult<EventDetailDto>> Create([FromBody] CreateEventRequest input, CancellationToken ct)
+    public async Task<ActionResult<EventDetailDto>> Create([FromBody] EventCreateDto input, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        var entity = _mapper.Map<Event>(input);
-        entity.CreatedAt = DateTime.UtcNow;
-        entity.CreatedBy = User.GetUserId() ?? Guid.Empty;
-        entity.IsActive = true;
+        var entity = new Event
+        {
+            ClassId = input.ClassId,
+            Type = input.Type,
+            StartAt = input.StartTime,
+            EndAt = input.EndTime,
+            IsMandatory = input.IsMandatory,
+            Title = input.Title,
+            Description = input.Description,
+            Notes = input.Notes,
+            CreatedBy = User.GetUserId() ?? Guid.Empty,
+            CreatedAt = DateTime.UtcNow,
+            IsActive = true,
+            MatchDetail = input.MatchDetail is null ? null : new EventMatchDetail
+            {
+                OpponentName = input.MatchDetail.OpponentName,
+                HomeScore = input.MatchDetail.HomeScore,
+                AwayScore = input.MatchDetail.AwayScore,
+                VenueAddress = input.MatchDetail.VenueAddress
+            }
+        };
 
         _db.Events.Add(entity);
         await _db.SaveChangesAsync(ct);
@@ -117,21 +158,81 @@ public sealed class EventController : ControllerBase
                 }
             }
         }
-        // ---------------------------------------------------------------
 
-        var dto = _mapper.Map<EventDetailDto>(entity);
+        var dto = new EventDetailDto
+        {
+            Id = entity.Id,
+            ClassId = entity.ClassId,
+            Type = entity.Type,
+            StartTime = entity.StartAt,
+            EndTime = entity.EndAt,
+            IsMandatory = entity.IsMandatory,
+            Title = entity.Title,
+            Description = entity.Description,
+            Notes = entity.Notes,
+            CreatedBy = entity.CreatedBy,
+            CreatedAt = entity.CreatedAt,
+            MatchDetail = entity.MatchDetail is null ? null : new MatchDetailDto
+            {
+                OpponentName = entity.MatchDetail.OpponentName,
+                HomeScore = entity.MatchDetail.HomeScore,
+                AwayScore = entity.MatchDetail.AwayScore,
+                VenueAddress = entity.MatchDetail.VenueAddress
+            }
+        };
+
         return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
     }
 
     // PUT /api/Event/{id}
     [HttpPut("{id:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateEventRequest input, CancellationToken ct)
+    public async Task<IActionResult> Update(int id, [FromBody] EventUpdateDto input, CancellationToken ct)
     {
-        var entity = await _db.Events.Include(e => e.MatchDetail).FirstOrDefaultAsync(e => e.Id == id, ct);
-        if (entity == null) return NotFound();
+        if (id != input.Id) return BadRequest();
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        _mapper.Map(input, entity);
+        var e = await _db.Events
+            .Include(x => x.MatchDetail)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
+
+        if (e is null) return NotFound();
+
+        e.ClassId = input.ClassId;
+        e.Type = input.Type;
+        e.StartAt = input.StartTime;
+        e.EndAt = input.EndTime;
+        e.IsMandatory = input.IsMandatory;
+        e.Title = input.Title;
+        e.Description = input.Description;
+        e.Notes = input.Notes;
+
+        if (input.MatchDetail is null)
+        {
+            if (e.MatchDetail != null) _db.EventMatchDetails.Remove(e.MatchDetail);
+            e.MatchDetail = null;
+        }
+        else
+        {
+            if (e.MatchDetail == null)
+            {
+                e.MatchDetail = new EventMatchDetail
+                {
+                    OpponentName = input.MatchDetail.OpponentName,
+                    HomeScore = input.MatchDetail.HomeScore,
+                    AwayScore = input.MatchDetail.AwayScore,
+                    VenueAddress = input.MatchDetail.VenueAddress
+                };
+            }
+            else
+            {
+                e.MatchDetail.OpponentName = input.MatchDetail.OpponentName;
+                e.MatchDetail.HomeScore = input.MatchDetail.HomeScore;
+                e.MatchDetail.AwayScore = input.MatchDetail.AwayScore;
+                e.MatchDetail.VenueAddress = input.MatchDetail.VenueAddress;
+            }
+        }
+
         await _db.SaveChangesAsync(ct);
         return NoContent();
     }
@@ -141,10 +242,10 @@ public sealed class EventController : ControllerBase
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var entity = await _db.Events.FirstOrDefaultAsync(e => e.Id == id, ct);
-        if (entity == null) return NotFound();
+        var e = await _db.Events.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (e is null) return NotFound();
 
-        _db.Events.Remove(entity);
+        _db.Events.Remove(e);
         await _db.SaveChangesAsync(ct);
         return NoContent();
     }

@@ -32,8 +32,5 @@ public sealed class EventProfile : Profile
         CreateMap<EventUpdateDto, Event>()
             .ForMember(d => d.StartAt, opt => opt.MapFrom(s => s.StartTime))
             .ForMember(d => d.EndAt, opt => opt.MapFrom(s => s.EndTime));
-
-        CreateMap<EventAttendance, EventAttendanceItemDto>()
-            .ForMember(d => d.StudentName, opt => opt.Ignore());
     }
 }

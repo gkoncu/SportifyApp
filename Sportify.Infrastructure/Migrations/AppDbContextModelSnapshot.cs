@@ -64,26 +64,42 @@ namespace Sportify.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("ClassId")
+                    b.Property<int?>("ClassIdSnapshot")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("DateUtc")
+                    b.Property<DateTime?>("EventDateUtcSnapshot")
                         .HasColumnType("datetime2");
 
-                    b.Property<bool>("Present")
-                        .HasColumnType("bit");
+                    b.Property<int?>("EventId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RecordedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
 
                     b.Property<int>("StudentId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudentId");
+                    b.HasIndex("EventId");
 
-                    b.HasIndex("ClassId", "StudentId", "DateUtc")
-                        .IsUnique();
+                    b.HasIndex("EventId", "StudentId")
+                        .IsUnique()
+                        .HasFilter("[EventId] IS NOT NULL");
 
-                    b.ToTable("Attendances");
+                    b.HasIndex("StudentId", "RecordedAt");
+
+                    b.ToTable("Attendances", (string)null);
                 });
 
             modelBuilder.Entity("Sportify.Domain.Entities.ClassEntity", b =>
@@ -99,6 +115,9 @@ namespace Sportify.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -172,8 +191,8 @@ namespace Sportify.Infrastructure.Migrations
                     b.Property<DateTime?>("EndAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("EventDate")
-                        .HasColumnType("datetime2");
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsMandatory")
                         .HasColumnType("bit");
@@ -199,34 +218,6 @@ namespace Sportify.Infrastructure.Migrations
                     b.HasIndex("ClassId", "StartAt");
 
                     b.ToTable("Events", (string)null);
-                });
-
-            modelBuilder.Entity("Sportify.Domain.Entities.EventAttendance", b =>
-                {
-                    b.Property<int>("EventId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("StudentId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<DateTime?>("RecordedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<Guid?>("RecordedBy")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<byte>("Status")
-                        .HasColumnType("tinyint");
-
-                    b.HasKey("EventId", "StudentId");
-
-                    b.HasIndex("StudentId");
-
-                    b.ToTable("EventAttendances", (string)null);
                 });
 
             modelBuilder.Entity("Sportify.Domain.Entities.EventMatchDetail", b =>
@@ -424,6 +415,9 @@ namespace Sportify.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsApproved")
                         .HasColumnType("bit");
 
@@ -495,19 +489,18 @@ namespace Sportify.Infrastructure.Migrations
 
             modelBuilder.Entity("Sportify.Domain.Entities.Attendance", b =>
                 {
-                    b.HasOne("Sportify.Domain.Entities.ClassEntity", "Class")
-                        .WithMany()
-                        .HasForeignKey("ClassId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                    b.HasOne("Sportify.Domain.Entities.Event", "Event")
+                        .WithMany("Attendances")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Sportify.Domain.Entities.User", "Student")
                         .WithMany()
                         .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.Navigation("Class");
+                    b.Navigation("Event");
 
                     b.Navigation("Student");
                 });
@@ -531,25 +524,6 @@ namespace Sportify.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Class");
-                });
-
-            modelBuilder.Entity("Sportify.Domain.Entities.EventAttendance", b =>
-                {
-                    b.HasOne("Sportify.Domain.Entities.Event", "Event")
-                        .WithMany("Attendances")
-                        .HasForeignKey("EventId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Sportify.Domain.Entities.User", "Student")
-                        .WithMany()
-                        .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("Event");
-
-                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("Sportify.Domain.Entities.EventMatchDetail", b =>
