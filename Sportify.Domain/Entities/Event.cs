@@ -13,6 +13,7 @@ public class Event
 
     public int? ClassId { get; set; }
     public ClassEntity? Class { get; set; }
+    public bool IsActive { get; set; } = true;
 
     public EventType Type { get; set; }      
     public DateTime StartAt { get; set; }
