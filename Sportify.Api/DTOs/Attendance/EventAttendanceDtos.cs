@@ -2,29 +2,47 @@
 
 namespace Sportify.Api.DTOs.Attendance;
 
-public sealed class EventAttendanceListDto
+public class EventAttendanceListDto
 {
     public int EventId { get; set; }
     public int? ClassId { get; set; }
     public List<EventAttendanceItemDto> Items { get; set; } = new();
 }
 
-public sealed class EventAttendanceItemDto
+public class EventAttendanceItemDto
 {
     public int StudentId { get; set; }
     public string StudentName { get; set; } = string.Empty;
-    public AttendanceStatus Status { get; set; }
+    public AttendanceStatus Status { get; set; } = AttendanceStatus.Unknown;
     public string? Note { get; set; }
 }
 
-public sealed class UpdateEventAttendanceRequest
+public class UpdateEventAttendanceRequest
 {
     public List<UpdateEventAttendanceItem> Items { get; set; } = new();
 }
 
-public sealed class UpdateEventAttendanceItem
+public class UpdateEventAttendanceItem
 {
     public int StudentId { get; set; }
+    public AttendanceStatus Status { get; set; } = AttendanceStatus.Unknown;
+    public string? Note { get; set; }
+}
+
+public class StudentAttendanceHistoryDto
+{
+    public int StudentId { get; set; }
+    public List<StudentAttendanceHistoryItem> Items { get; set; } = new();
+}
+
+public class StudentAttendanceHistoryItem
+{
+    public int AttendanceId { get; set; }
+    public int? EventId { get; set; }
+    public DateTime? EventDateUtc { get; set; }
+    public int? ClassId { get; set; }
+    public int? Type { get; set; }
+    public string? Title { get; set; }
     public AttendanceStatus Status { get; set; }
     public string? Note { get; set; }
 }
