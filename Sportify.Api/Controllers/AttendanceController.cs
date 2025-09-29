@@ -1,14 +1,10 @@
-﻿using AutoMapper;
-using AutoMapper.QueryableExtensions;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Attendance;
-using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
-using System.Security.Claims;
 
 namespace Sportify.Api.Controllers;
 
@@ -18,241 +14,167 @@ namespace Sportify.Api.Controllers;
 public sealed class AttendanceController : ControllerBase
 {
     private readonly AppDbContext _db;
-    private readonly IMapper _mapper;
 
-    public AttendanceController(AppDbContext db, IMapper mapper)
+    public AttendanceController(AppDbContext db)
     {
-        _db = db; _mapper = mapper;
-    }
-
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<AttendanceListDto>>> GetAll(CancellationToken ct)
-    {
-        var list = await _db.Attendances
-            .AsNoTracking()
-            .OrderByDescending(x => x.Id)
-            .ProjectTo<AttendanceListDto>(_mapper.ConfigurationProvider)
-            .ToListAsync(ct);
-
-        return Ok(list);
-    }
-
-    [HttpGet("{id:int}")]
-    public async Task<ActionResult<AttendanceDetailDto>> GetById(int id, CancellationToken ct)
-    {
-        var entity = await _db.Attendances.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (entity is null) return NotFound();
-
-        var dto = _mapper.Map<AttendanceDetailDto>(entity);
-        return Ok(dto);
-    }
-
-    [HttpPost]
-    public async Task<ActionResult<AttendanceDetailDto>> Create(AttendanceCreateDto input, CancellationToken ct)
-    {
-        var entity = _mapper.Map<Attendance>(input);
-        _db.Attendances.Add(entity);
-        await _db.SaveChangesAsync(ct);
-
-        var dto = _mapper.Map<AttendanceDetailDto>(entity);
-        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
-    }
-
-    [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, AttendanceUpdateDto input, CancellationToken ct)
-    {
-        if (id != input.Id) return BadRequest();
-
-        var entity = await _db.Attendances.FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (entity is null) return NotFound();
-
-        _mapper.Map(input, entity);
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
-    {
-        var entity = await _db.Attendances.FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (entity is null) return NotFound();
-
-        _db.Attendances.Remove(entity);
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    // DTO: AttendanceMarkDto { ClassId, DateUtc?, List<int> PresentIds }
-    [HttpPost("mark")]
-    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> Mark([FromBody] AttendanceMarkDto model, CancellationToken ct)
-    {
-        var day = (model.DateUtc ?? DateTime.UtcNow.Date).Date;
-        var dayStart = day;
-        var dayEnd = day.AddDays(1);
-
-        var studentIds = await _db.Users
-            .Where(u => u.ClassId == model.ClassId)
-            .Select(u => u.Id)
-            .ToListAsync(ct);
-
-        var existing = await _db.Attendances
-            .Where(a => a.ClassId == model.ClassId && a.DateUtc >= dayStart && a.DateUtc < dayEnd)
-            .ToListAsync(ct);
-
-        foreach (var sid in studentIds)
-        {
-            var present = model.PresentIds.Contains(sid);
-            var att = existing.FirstOrDefault(a => a.StudentId == sid);
-            if (att is null)
-            {
-                _db.Attendances.Add(new Attendance
-                {
-                    ClassId = model.ClassId,
-                    StudentId = sid,
-                    DateUtc = dayStart,
-                    Present = present
-                });
-            }
-            else
-            {
-                att.Present = present;
-            }
-        }
-
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
+        _db = db;
     }
 
     // GET /api/Attendance/event/{eventId}
     [HttpGet("event/{eventId:int}")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<EventAttendanceListDto>> GetByEvent(int eventId, CancellationToken ct)
     {
-        var ev = await _db.Events.AsNoTracking()
-            .Include(e => e.Class)
-            .FirstOrDefaultAsync(e => e.Id == eventId, ct);
-        if (ev == null) return NotFound();
+        var ev = await _db.Events
+            .AsNoTracking()
+            .Where(e => e.Id == eventId && e.IsActive)
+            .Select(e => new { e.Id, e.ClassId, e.StartAt, e.Class!.CoachId })
+            .FirstOrDefaultAsync(ct);
 
-        if (!User.IsAdmin())
-        {
-            if (User.IsCoach())
-            {
-                if (ev.ClassId != null)
-                {
-                    var me = User.GetUserId();
-                    if (me is null) return Forbid();
-                    var owns = await _db.Classes.AnyAsync(c => c.Id == ev.ClassId && c.CoachId == me, ct);
-                    if (!owns) return Forbid();
-                }
-            }
-            else
-            {
-                var email = User.FindFirstValue(ClaimTypes.Email);
-                var studentClassId = await _db.Users
-                    .Where(u => u.Username == email || u.Email == email)
-                    .Select(u => u.ClassId)
-                    .FirstOrDefaultAsync(ct);
+        if (ev is null) return NotFound();
 
-                if (ev.ClassId != null && studentClassId != ev.ClassId)
-                    return Forbid();
-            }
-        }
-        // Lazy-seed
-        if (ev.IsMandatory && ev.ClassId != null)
+        if (User.IsCoach())
         {
-            await LazySeedMissingAttendance(ev, ct);
+            var uid = User.GetUserId();
+            if (uid == null || ev.CoachId == null || ev.CoachId.Value != uid.Value)
+                return Forbid();
         }
 
-        var items = await _db.EventAttendances
-            .Where(a => a.EventId == eventId)
-            .Join(_db.Users,
-                  a => a.StudentId,
-                  u => u.Id,
-                  (a, u) => new EventAttendanceItemDto
-                  {
-                      StudentId = a.StudentId,
-                      StudentName = u.StudentName ?? u.Username ?? $"#{u.Id}",
-                      Status = a.Status,
-                      Note = a.Note
-                  })
-            .OrderBy(x => x.StudentName)
+        if (ev.ClassId is null)
+        {
+            return Ok(new EventAttendanceListDto { EventId = ev.Id, ClassId = null, Items = new() });
+        }
+
+        var students = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.IsActive
+                        && u.Classes.Any(c => c.Id == ev.ClassId.Value))
+            .Select(u => new
+            {
+                u.Id,
+                Name = u.FullName
+            })
             .ToListAsync(ct);
 
-        return Ok(new EventAttendanceListDto
+        var studentIds = students.Select(s => s.Id).ToList();
+
+        var existing = await _db.Attendances
+            .AsNoTracking()
+            .Where(a => a.EventId == ev.Id && studentIds.Contains(a.StudentId))
+            .Select(a => new { a.StudentId, a.Status, a.Note })
+            .ToListAsync(ct);
+
+        var map = existing.ToDictionary(a => a.StudentId, a => a);
+
+        var dto = new EventAttendanceListDto
         {
-            EventId = eventId,
+            EventId = ev.Id,
             ClassId = ev.ClassId,
-            Items = items
-        });
+            Items = students
+                .Select(s => new EventAttendanceItemDto
+                {
+                    StudentId = s.Id,
+                    StudentName = s.Name,
+                    Status = map.TryGetValue(s.Id, out var ex) ? ex.Status : AttendanceStatus.Unknown,
+                    Note = map.TryGetValue(s.Id, out var ex2) ? ex2.Note : null
+                })
+                .OrderBy(x => x.StudentName)
+                .ToList()
+        };
+
+        return Ok(dto);
     }
 
     // PUT /api/Attendance/event/{eventId}
     [HttpPut("event/{eventId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> UpdateByEvent(int eventId, [FromBody] UpdateEventAttendanceRequest req, CancellationToken ct)
+    public async Task<IActionResult> UpdateByEvent(int eventId, [FromBody] UpdateEventAttendanceRequest input, CancellationToken ct)
     {
-        var ev = await _db.Events.FirstOrDefaultAsync(e => e.Id == eventId, ct);
-        if (ev == null) return NotFound();
+        if (input?.Items == null || input.Items.Count == 0)
+            return NoContent();
 
-        if (User.IsCoach() && ev.ClassId.HasValue)
+        var ev = await _db.Events
+            .AsNoTracking()
+            .Where(e => e.Id == eventId)
+            .Select(e => new { e.Id, e.ClassId, e.StartAt, e.Class!.CoachId })
+            .FirstOrDefaultAsync(ct);
+
+        if (ev is null) return NotFound();
+
+        if (User.IsCoach())
         {
-            var me = User.GetUserId();
-            if (me is null) return Forbid();
-            var owns = await _db.Classes.AnyAsync(c => c.Id == ev.ClassId && c.CoachId == me, ct);
-            if (!owns) return Forbid();
+            var uid = User.GetUserId();
+            if (uid == null || ev.CoachId == null || ev.CoachId.Value != uid.Value)
+                return Forbid();
         }
 
-        var map = await _db.EventAttendances
-            .Where(a => a.EventId == eventId)
+        var now = DateTime.UtcNow;
+        var userId = User.GetUserId();
+
+        var studentIds = input.Items.Select(i => i.StudentId).Distinct().ToList();
+
+        var existing = await _db.Attendances
+            .Where(a => a.EventId == eventId && studentIds.Contains(a.StudentId))
             .ToDictionaryAsync(a => a.StudentId, ct);
 
-        foreach (var item in req.Items)
+        foreach (var it in input.Items)
         {
-            if (!map.TryGetValue(item.StudentId, out var row))
+            if (existing.TryGetValue(it.StudentId, out var row))
             {
-                row = new EventAttendance
+                row.Status = it.Status;
+                row.Note = it.Note;
+                row.RecordedBy = userId;
+                row.RecordedAt = now;
+            }
+            else
+            {
+                _db.Attendances.Add(new Domain.Entities.Attendance
                 {
                     EventId = eventId,
-                    StudentId = item.StudentId
-                };
-                _db.EventAttendances.Add(row);
+                    StudentId = it.StudentId,
+                    Status = it.Status,
+                    Note = it.Note,
+                    RecordedBy = userId,
+                    RecordedAt = now,
+                    EventDateUtcSnapshot = ev.StartAt,
+                    ClassIdSnapshot = ev.ClassId
+                });
             }
-
-            row.Status = item.Status;
-            row.Note = item.Note;
-            row.RecordedBy = User.GetUserId();
-            row.RecordedAt = DateTime.UtcNow;
         }
 
         await _db.SaveChangesAsync(ct);
         return NoContent();
     }
 
-    private async Task LazySeedMissingAttendance(Event ev, CancellationToken ct)
+    [HttpGet("student/{studentId:int}")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<ActionResult<StudentAttendanceHistoryDto>> GetStudentHistory(int studentId, DateTime? from, DateTime? to, int? classId, CancellationToken ct)
     {
-        if (ev.ClassId == null) return;
+        var q = _db.Attendances.AsNoTracking().Where(a => a.StudentId == studentId);
 
-        var studentIds = await _db.Users
-            .Where(u => u.ClassId == ev.ClassId.Value)
-            .Select(u => u.Id)
-            .ToListAsync(ct);
+        if (from.HasValue) q = q.Where(a => (a.EventDateUtcSnapshot ?? a.RecordedAt) >= from.Value);
+        if (to.HasValue) q = q.Where(a => (a.EventDateUtcSnapshot ?? a.RecordedAt) <= to.Value);
+        if (classId.HasValue) q = q.Where(a => (a.ClassIdSnapshot ?? a.Event!.ClassId) == classId.Value);
 
-        var existing = await _db.EventAttendances
-            .Where(a => a.EventId == ev.Id)
-            .Select(a => a.StudentId)
-            .ToListAsync(ct);
-
-        var toAdd = studentIds.Except(existing);
-        foreach (var sid in toAdd)
-        {
-            _db.EventAttendances.Add(new EventAttendance
+        var list = await q
+            .Select(a => new StudentAttendanceHistoryItem
             {
-                EventId = ev.Id,
-                StudentId = sid,
-                Status = AttendanceStatus.Unknown
-            });
-        }
+                AttendanceId = a.Id,
+                EventId = a.EventId,
+                EventDateUtc = a.EventDateUtcSnapshot ?? (DateTime?)a.Event!.StartAt,
+                ClassId = a.ClassIdSnapshot ?? a.Event!.ClassId,
+                Type = a.Event != null ? (int?)a.Event.Type : null,
+                Title = a.Event != null ? a.Event.Title : null,
+                Status = a.Status,
+                Note = a.Note
+            })
+            .OrderByDescending(x => x.EventDateUtc)
+            .ToListAsync(ct);
 
-        await _db.SaveChangesAsync(ct);
+        return Ok(new StudentAttendanceHistoryDto
+        {
+            StudentId = studentId,
+            Items = list
+        });
     }
 }
