@@ -24,7 +24,6 @@ public sealed class AttendanceController : ControllerBase
     }
 
     // GET /api/Attendance/event/{eventId}
-    // Sınıf yoklama ekranı – aktif öğrencileri getir + varsa Attendance ile birleştir (DB yazmaz)
     [HttpGet("event/{eventId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<EventAttendanceListDto>> GetByEvent(int eventId, CancellationToken ct)
@@ -37,7 +36,6 @@ public sealed class AttendanceController : ControllerBase
 
         if (ev is null) return NotFound();
 
-        // Coach data-scope
         if (User.IsCoach())
         {
             var uid = User.GetUserId();
@@ -48,7 +46,6 @@ public sealed class AttendanceController : ControllerBase
         if (ev.ClassId is null)
             return Ok(new EventAttendanceListDto { EventId = ev.Id, ClassId = null, Items = new() });
 
-        // NOTE: User üzerinde "Classes" navigasyonu yok; Class üzerinden çekiyoruz
         var students = await _db.Classes
             .AsNoTracking()
             .Where(c => c.Id == ev.ClassId.Value && c.IsActive)
@@ -56,7 +53,6 @@ public sealed class AttendanceController : ControllerBase
             .Select(u => new
             {
                 u.Id,
-                // FullName projende mevcut (rollback setinde tipik). Eğer farklıysa burayı o property ile değiştir.
                 Name = u.StudentName
             })
             .ToListAsync(ct);
