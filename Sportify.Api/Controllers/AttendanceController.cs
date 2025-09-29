@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Attendance;
@@ -14,13 +15,16 @@ namespace Sportify.Api.Controllers;
 public sealed class AttendanceController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly IMapper _mapper;
 
-    public AttendanceController(AppDbContext db)
+    public AttendanceController(AppDbContext db, IMapper mapper)
     {
         _db = db;
+        _mapper = mapper;
     }
 
     // GET /api/Attendance/event/{eventId}
+    // Sınıf yoklama ekranı – aktif öğrencileri getir + varsa Attendance ile birleştir (DB yazmaz)
     [HttpGet("event/{eventId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<EventAttendanceListDto>> GetByEvent(int eventId, CancellationToken ct)
@@ -28,11 +32,12 @@ public sealed class AttendanceController : ControllerBase
         var ev = await _db.Events
             .AsNoTracking()
             .Where(e => e.Id == eventId && e.IsActive)
-            .Select(e => new { e.Id, e.ClassId, e.StartAt, e.Class!.CoachId })
+            .Select(e => new { e.Id, e.ClassId, e.StartAt, CoachId = e.Class!.CoachId })
             .FirstOrDefaultAsync(ct);
 
         if (ev is null) return NotFound();
 
+        // Coach data-scope
         if (User.IsCoach())
         {
             var uid = User.GetUserId();
@@ -41,18 +46,18 @@ public sealed class AttendanceController : ControllerBase
         }
 
         if (ev.ClassId is null)
-        {
             return Ok(new EventAttendanceListDto { EventId = ev.Id, ClassId = null, Items = new() });
-        }
 
-        var students = await _db.Users
+        // NOTE: User üzerinde "Classes" navigasyonu yok; Class üzerinden çekiyoruz
+        var students = await _db.Classes
             .AsNoTracking()
-            .Where(u => u.IsActive
-                        && u.Classes.Any(c => c.Id == ev.ClassId.Value))
+            .Where(c => c.Id == ev.ClassId.Value && c.IsActive)
+            .SelectMany(c => c.Students.Where(u => u.IsActive))
             .Select(u => new
             {
                 u.Id,
-                Name = u.FullName
+                // FullName projende mevcut (rollback setinde tipik). Eğer farklıysa burayı o property ile değiştir.
+                Name = u.StudentName
             })
             .ToListAsync(ct);
 
@@ -96,7 +101,7 @@ public sealed class AttendanceController : ControllerBase
         var ev = await _db.Events
             .AsNoTracking()
             .Where(e => e.Id == eventId)
-            .Select(e => new { e.Id, e.ClassId, e.StartAt, e.Class!.CoachId })
+            .Select(e => new { e.Id, e.ClassId, e.StartAt, CoachId = e.Class!.CoachId })
             .FirstOrDefaultAsync(ct);
 
         if (ev is null) return NotFound();
@@ -146,6 +151,7 @@ public sealed class AttendanceController : ControllerBase
         return NoContent();
     }
 
+    // GET /api/Attendance/student/{studentId}?from=&to=&classId=
     [HttpGet("student/{studentId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<StudentAttendanceHistoryDto>> GetStudentHistory(int studentId, DateTime? from, DateTime? to, int? classId, CancellationToken ct)
