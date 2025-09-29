@@ -2,25 +2,34 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Sportify.Domain.Entities;
 
-namespace Sportify.Infrastructure.Configurations
+namespace Sportify.Infrastructure.Persistence.Configurations;
+
+public class AttendanceConfiguration : IEntityTypeConfiguration<Attendance>
 {
-    public class AttendanceConfiguration : IEntityTypeConfiguration<Attendance>
+    public void Configure(EntityTypeBuilder<Attendance> b)
     {
-        public void Configure(EntityTypeBuilder<Attendance> b)
-        {
-            b.HasKey(x => x.Id);
+        b.ToTable("Attendances");
 
-            b.HasIndex(x => new { x.ClassId, x.StudentId, x.DateUtc }).IsUnique();
+        b.HasKey(x => x.Id);
 
-            b.HasOne(x => x.Class)
-             .WithMany()
-             .HasForeignKey(x => x.ClassId)
-             .OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Status).HasConversion<byte>();
+        b.Property(x => x.Note).HasMaxLength(256);
 
-            b.HasOne(x => x.Student)
-             .WithMany()
-             .HasForeignKey(x => x.StudentId)
-             .OnDelete(DeleteBehavior.Cascade);
-        }
+        b.HasOne(x => x.Event)
+         .WithMany(e => e.Attendances)
+         .HasForeignKey(x => x.EventId)
+         .OnDelete(DeleteBehavior.SetNull);
+
+        b.HasOne(x => x.Student)
+         .WithMany()
+         .HasForeignKey(x => x.StudentId)
+         .OnDelete(DeleteBehavior.NoAction);
+
+        b.HasIndex(x => new { x.EventId, x.StudentId })
+         .IsUnique()
+         .HasFilter("[EventId] IS NOT NULL");
+
+        b.HasIndex(x => x.EventId);
+        b.HasIndex(x => new { x.StudentId, x.RecordedAt });
     }
 }
