@@ -157,7 +157,6 @@ public sealed class AttendanceController : ControllerBase
                     return Forbid();
             }
         }
-
         // Lazy-seed
         if (ev.IsMandatory && ev.ClassId != null)
         {
