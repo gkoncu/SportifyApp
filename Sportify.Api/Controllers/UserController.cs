@@ -51,7 +51,7 @@ namespace Sportify.Api.Controllers
                 .Select(u => new
                 {
                     u.Id,
-                    FullName = u.StudentName ?? "(Ad belirtilmemiş)"
+                    FullName = u.FullName ?? "(Ad belirtilmemiş)"
                 })
                 .ToListAsync();
 
@@ -67,7 +67,7 @@ namespace Sportify.Api.Controllers
                 .Select(u => new
                 {
                     u.Id,
-                    u.StudentName,
+                    u.FullName,
                     u.ClassId
                 })
                 .FirstOrDefaultAsync();
@@ -92,17 +92,10 @@ namespace Sportify.Api.Controllers
             student.Role = RoleNames.Student;
             student.IsActive = true;
             student.RegistrationDate = DateTime.UtcNow;
-
             student.Email ??= string.Empty;
             student.Phone ??= string.Empty;
-            student.Team ??= string.Empty;
-            student.Address ??= string.Empty;
-            student.FatherName ??= string.Empty;
-            student.FatherPhone ??= string.Empty;
-            student.FatherEmail ??= string.Empty;
-            student.MotherName ??= string.Empty;
-            student.MotherPhone ??= string.Empty;
-            student.MotherEmail ??= string.Empty;
+            student.Team ??= null;
+            student.Address ??= null;
 
             _dbContext.Users.Add(student);
             await _dbContext.SaveChangesAsync();
@@ -128,7 +121,7 @@ namespace Sportify.Api.Controllers
             {
                 message = "Öğrencinin sınıfı başarıyla güncellendi.",
                 student.Id,
-                student.StudentName,
+                student.FullName,
                 NewClassId = student.ClassId
             });
         }

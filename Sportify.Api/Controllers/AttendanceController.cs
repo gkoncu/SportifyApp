@@ -53,7 +53,7 @@ public sealed class AttendanceController : ControllerBase
             .Select(u => new
             {
                 u.Id,
-                Name = u.StudentName
+                Name = u.FullName
             })
             .ToListAsync(ct);
 
@@ -188,11 +188,11 @@ public sealed class AttendanceController : ControllerBase
         var list = await _db.Users
             .AsNoTracking()
             .Where(u => u.ClassId == classId && u.IsActive)
-            .OrderBy(u => u.StudentName)
+            .OrderBy(u => u.FullName)
             .Select(u => new
             {
                 Id = u.Id,
-                DisplayName = string.IsNullOrWhiteSpace(u.StudentName) ? u.Email : u.StudentName,
+                DisplayName = string.IsNullOrWhiteSpace(u.FullName) ? u.Email : u.FullName,
                 ClassId = u.ClassId
             })
             .ToListAsync(ct);

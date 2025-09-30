@@ -1,10 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Reflection.Metadata;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Sportify.Domain.Entities
 {
@@ -14,23 +9,29 @@ namespace Sportify.Domain.Entities
 
         public string Username { get; set; } = null!;
         public string Email { get; set; } = null!;
-        public string PasswordHash { get; set; } = null!;
+        public string? PasswordHash { get; set; }
         public string Role { get; set; } = "user";
 
-        public string StudentName { get; set; } = null!;
-        public int StudentAge { get; set; }
-        public string Team { get; set; } = null!;
-        public string? StudentPhotoPath { get; set; }
-        public int? ClassId { get; set; }
+        public string FirstName { get; set; } = null!;
+        public string LastName { get; set; } = null!;
+        public string FullName { get; private set; } = null!;
 
-        public string FatherName { get; set; } = null!;
-        public string FatherEmail { get; set; } = null!;
-        public string FatherPhone { get; set; } = null!;
-        public string MotherName { get; set; } = null!;
-        public string MotherEmail { get; set; } = null!;
-        public string MotherPhone { get; set; } = null!;
-        public string Phone { get; set; } = null!;
-        public string Address { get; set; } = null!;
+        public int StudentAge { get; set; }
+        public string? Team { get; set; }
+        public string? StudentPhotoPath { get; set; }
+
+        public int? ClassId { get; set; }
+        public ClassEntity? Class { get; set; }
+
+        public string? FatherName { get; set; }
+        public string? FatherEmail { get; set; }
+        public string? FatherPhone { get; set; }
+        public string? MotherName { get; set; }
+        public string? MotherEmail { get; set; }
+        public string? MotherPhone { get; set; }
+
+        public string? Phone { get; set; }
+        public string? Address { get; set; }
 
         public DateTime? RegistrationDate { get; set; }
         public DateTime? LastPaymentDate { get; set; }
@@ -41,6 +42,5 @@ namespace Sportify.Domain.Entities
 
         public List<Document> Documents { get; set; } = new();
         public List<Progress> ProgressList { get; set; } = new();
-        public ClassEntity? Class { get; set; }
     }
 }

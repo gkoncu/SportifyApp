@@ -29,26 +29,23 @@ public sealed class CreateStudentRequestValidator : AbstractValidator<CreateStud
 {
     public CreateStudentRequestValidator()
     {
-        RuleFor(x => x.StudentName)
-            .NotEmpty().WithMessage("Öğrenci adı zorunludur.")
-            .MaximumLength(200);
+        RuleFor(x => x.FirstName)
+            .NotEmpty().WithMessage("Ad zorunludur.")
+            .MaximumLength(100);
+
+        RuleFor(x => x.LastName)
+            .NotEmpty().WithMessage("Soyad zorunludur.")
+            .MaximumLength(100);
 
         RuleFor(x => x.StudentAge)
             .GreaterThanOrEqualTo(3).WithMessage("Öğrenci yaşı en az 3 olmalıdır.")
             .LessThanOrEqualTo(100);
 
-        When(x => !string.IsNullOrWhiteSpace(x.Email), () =>
-        {
-            RuleFor(x => x.Email!).EmailAddress();
-        });
-
-        When(x => !string.IsNullOrWhiteSpace(x.Phone), () =>
-        {
-            RuleFor(x => x.Phone!).MinimumLength(7).MaximumLength(32);
-        });
-
         RuleFor(x => x.Team).MaximumLength(100).When(x => x.Team != null);
         RuleFor(x => x.Address).MaximumLength(256).When(x => x.Address != null);
+
+        RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Phone).MinimumLength(7).MaximumLength(32).When(x => !string.IsNullOrWhiteSpace(x.Phone));
 
         RuleFor(x => x.FatherEmail).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.FatherEmail));
         RuleFor(x => x.MotherEmail).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.MotherEmail));

@@ -281,7 +281,8 @@ namespace Sportify.WebMVC.Controllers
             var domainStudentPayload = new
             {
                 ClassId = classId,
-                StudentName = fullName,
+                FirstName = vm.FirstName,
+                LastName = vm.LastName,
                 StudentAge = vm.StudentAge,
                 Team = vm.Team,
                 Address = vm.Address,
@@ -359,8 +360,8 @@ namespace Sportify.WebMVC.Controllers
             var vm = new StudentEditVm
             {
                 Id = dto.Id,
-                FirstName = SplitFirst(dto.StudentName),
-                LastName = SplitLast(dto.StudentName),
+                FirstName = dto.FirstName,
+                LastName = dto.LastName,
                 StudentAge = dto.StudentAge,
                 Team = dto.Team,
                 Address = dto.Address,
@@ -424,7 +425,7 @@ namespace Sportify.WebMVC.Controllers
         private sealed class CreatedStudentResponse
         {
             public int Id { get; set; }
-            public string? StudentName { get; set; }
+            public string? FullName { get; set; }
             public int? ClassId { get; set; }
         }
     }
