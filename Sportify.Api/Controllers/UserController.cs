@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Sportify.Api.DTOs.User;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Auth;
 using Sportify.Infrastructure.Persistence;
@@ -14,7 +16,7 @@ namespace Sportify.Api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize(Policy = Policies.AdminOrCoach)]
-    public class UserController(AppDbContext _dbContext) : ControllerBase
+    public class UserController(AppDbContext _dbContext, IMapper _mapper) : ControllerBase
     {
         [HttpGet("profile")]
         public IActionResult GetProfile()
@@ -75,15 +77,39 @@ namespace Sportify.Api.Controllers
 
         [HttpPost("create-student")]
         [Authorize]
-        public async Task<IActionResult> CreateStudent([FromBody] User student)
+        public async Task<IActionResult> CreateStudent([FromBody] CreateStudentRequest dto, [FromServices] IMapper mapper)
         {
+            if (!ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            var username = !string.IsNullOrWhiteSpace(dto.Email) && dto.Email!.Contains('@')
+                ? dto.Email.Split('@', 2)[0]
+                : Guid.NewGuid().ToString("N");
+
+            var student = mapper.Map<User>(dto);
+
+            student.Username = username;
             student.Role = RoleNames.Student;
+            student.IsActive = true;
+            student.RegistrationDate = DateTime.UtcNow;
+
+            student.Email ??= string.Empty;
+            student.Phone ??= string.Empty;
+            student.Team ??= string.Empty;
+            student.Address ??= string.Empty;
+            student.FatherName ??= string.Empty;
+            student.FatherPhone ??= string.Empty;
+            student.FatherEmail ??= string.Empty;
+            student.MotherName ??= string.Empty;
+            student.MotherPhone ??= string.Empty;
+            student.MotherEmail ??= string.Empty;
 
             _dbContext.Users.Add(student);
             await _dbContext.SaveChangesAsync();
 
-            return Ok(student);
+            return Ok(new { student.Id });
         }
+
 
         [HttpPut("{id}/assign-class/{classId}")]
         [Authorize]

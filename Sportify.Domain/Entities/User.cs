@@ -24,7 +24,11 @@ namespace Sportify.Domain.Entities
         public int? ClassId { get; set; }
 
         public string FatherName { get; set; } = null!;
+        public string FatherEmail { get; set; } = null!;
+        public string FatherPhone { get; set; } = null!;
         public string MotherName { get; set; } = null!;
+        public string MotherEmail { get; set; } = null!;
+        public string MotherPhone { get; set; } = null!;
         public string Phone { get; set; } = null!;
         public string Address { get; set; } = null!;
 

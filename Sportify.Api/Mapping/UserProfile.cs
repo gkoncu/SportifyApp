@@ -8,16 +8,14 @@ public sealed class UserProfile : Profile
 {
     public UserProfile()
     {
-        // Entity -> DTO
-        CreateMap<User, UserProfileDto>();
-        CreateMap<User, UserListDto>();
-
-        // DTO -> Entity (Write)
-        CreateMap<UserCreateDto, User>(MemberList.None)
-            .ForMember(d => d.Id, o => o.Ignore())
-            .ForMember(d => d.PasswordHash, o => o.Ignore());
-
-        CreateMap<UserUpdateDto, User>(MemberList.None)
-            .ForMember(d => d.PasswordHash, o => o.Ignore());
+        CreateMap<CreateStudentRequest, User>()
+            .ForMember(d => d.Username, opt => opt.Ignore())
+            .ForMember(d => d.Role, opt => opt.Ignore())
+            .ForMember(d => d.IsActive, opt => opt.Ignore())
+            .ForMember(d => d.RegistrationDate, opt => opt.Ignore())
+            .ForMember(d => d.LastPaymentDate, opt => opt.Ignore())
+            .ForMember(d => d.PaymentCompleted, opt => opt.Ignore())
+            .ForMember(d => d.ClassId, opt => opt.Ignore())
+            .ForMember(d => d.PasswordHash, opt => opt.Ignore());
     }
 }

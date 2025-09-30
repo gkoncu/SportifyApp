@@ -104,6 +104,6 @@ public sealed class CreateStudentRequest
     public string? MotherPhone { get; set; }
     public string? MotherEmail { get; set; }
 
-    public string? Email { get; set; }          // MVC’den gelecek
-    public string? Phone { get; set; }          // MVC’den gelecek
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
 }
