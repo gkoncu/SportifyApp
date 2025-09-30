@@ -63,7 +63,6 @@ namespace Sportify.WebMVC.Models
         [Phone] public string? MotherPhone { get; set; }
         [EmailAddress] public string? MotherEmail { get; set; }
 
-        [Required]
         public int? SelectedClassId { get; set; }
         public List<SelectListItem> ClassOptions { get; set; } = new();
     }
@@ -117,4 +116,12 @@ namespace Sportify.WebMVC.Models
 
         public int? ClassId { get; set; }
     }
+
+    public sealed class StudentListWithClassVm
+    {
+        public int Id { get; set; }
+        public string FullName { get; set; } = "";
+        public string? ClassName { get; set; }
+    }
+
 }

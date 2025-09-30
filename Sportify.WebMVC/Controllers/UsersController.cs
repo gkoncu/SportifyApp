@@ -60,6 +60,6 @@ public sealed class UsersController(IHttpClientFactory http, ILogger<UsersContro
             return View(model);
         }
 
-        return RedirectToAction("Index");
+        return RedirectToAction("Index","Students");
     }
 }

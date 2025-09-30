@@ -1,33 +1,22 @@
-﻿// Sportify.Api/Mapping/AttendanceProfile.cs
-using AutoMapper;
+﻿using AutoMapper;
 using Sportify.Api.DTOs.Attendance;
 using Sportify.Domain.Entities;
 
 namespace Sportify.Api.Mapping;
 
-public sealed class AttendanceProfile : Profile
+public class AttendanceProfile : Profile
 {
     public AttendanceProfile()
     {
-        // Entity -> DTO
-        CreateMap<Attendance, AttendanceListDto>()
-            .ForMember(d => d.UserId, o => o.MapFrom(s => s.StudentId))
-            .ForMember(d => d.Date, o => o.MapFrom(s => s.DateUtc));
-
-        CreateMap<Attendance, AttendanceDetailDto>()
-            .ForMember(d => d.UserId, o => o.MapFrom(s => s.StudentId))
-            .ForMember(d => d.Date, o => o.MapFrom(s => s.DateUtc))
-            .ForMember(d => d.Note, o => o.Ignore());
-
-        // DTO -> Entity
-        CreateMap<AttendanceCreateDto, Attendance>(MemberList.None)
-            .ForMember(d => d.Id, o => o.Ignore())
-            .ForMember(d => d.StudentId, o => o.MapFrom(s => s.UserId))
-            .ForMember(d => d.DateUtc, o => o.MapFrom(s => s.Date));
-
-        CreateMap<AttendanceUpdateDto, Attendance>(MemberList.None)
-            .ForMember(d => d.Id, o => o.Ignore())
-            .ForMember(d => d.StudentId, o => o.MapFrom(s => s.UserId))
-            .ForMember(d => d.DateUtc, o => o.MapFrom(s => s.Date));
+        // Attendance -> StudentAttendanceHistoryItem
+        CreateMap<Attendance, StudentAttendanceHistoryItem>()
+            .ForMember(d => d.AttendanceId, m => m.MapFrom(s => s.Id))
+            .ForMember(d => d.EventId, m => m.MapFrom(s => s.EventId))
+            .ForMember(d => d.EventDateUtc, m => m.MapFrom(s => s.EventDateUtcSnapshot ?? (DateTime?)s.Event!.StartAt))
+            .ForMember(d => d.ClassId, m => m.MapFrom(s => s.ClassIdSnapshot ?? s.Event!.ClassId))
+            .ForMember(d => d.Type, m => m.MapFrom(s => s.Event != null ? (int?)s.Event.Type : null))
+            .ForMember(d => d.Title, m => m.MapFrom(s => s.Event != null ? s.Event.Title : null))
+            .ForMember(d => d.Status, m => m.MapFrom(s => s.Status))
+            .ForMember(d => d.Note, m => m.MapFrom(s => s.Note));
     }
 }

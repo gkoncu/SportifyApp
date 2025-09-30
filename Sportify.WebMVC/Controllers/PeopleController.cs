@@ -237,7 +237,6 @@ namespace Sportify.WebMVC.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateStudent(CreateStudentVm vm, CancellationToken ct)
         {
-
             if (!ModelState.IsValid)
             {
                 if (User.IsInRole(RoleNames.Admin))
@@ -251,7 +250,7 @@ namespace Sportify.WebMVC.Controllers
                 return View(vm);
             }
 
-            var classId = vm.SelectedClassId!.Value;
+            int? classId = vm.SelectedClassId;
 
             var registerBody = new
             {
@@ -261,12 +260,11 @@ namespace Sportify.WebMVC.Controllers
                 role = "student"
             };
 
-            using var regResp = await Api.PostAsJsonAsync(AuthPath, registerBody, ct);
-            if (!regResp.IsSuccessStatusCode)
+            using var registerResp = await Api.PostAsJsonAsync(AuthPath, registerBody, ct);
+            if (!registerResp.IsSuccessStatusCode)
             {
-                var err = await regResp.Content.ReadAsStringAsync(ct);
-                ModelState.AddModelError("", $"Kayıt (Identity) başarısız: {err}");
-
+                var err = await registerResp.Content.ReadAsStringAsync(ct);
+                ModelState.AddModelError("", $"Kullanıcı oluşturulamadı: {err}");
                 if (User.IsInRole(RoleNames.Admin))
                 {
                     var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassApi, ct) ?? new();
@@ -278,61 +276,59 @@ namespace Sportify.WebMVC.Controllers
                 return View(vm);
             }
 
-            try
+            var fullName = $"{vm.FirstName} {vm.LastName}".Trim();
+
+            var domainStudentPayload = new
             {
-                var fullName = $"{vm.FirstName?.Trim()} {vm.LastName?.Trim()}".Trim();
+                ClassId = classId,
+                StudentName = fullName,
+                StudentAge = vm.StudentAge,
+                Team = vm.Team,
+                Address = vm.Address,
+                Email = vm.Email,
+                Phone = vm.PhoneNumber,
+                FatherName = vm.FatherName,
+                FatherPhone = vm.FatherPhone,
+                FatherEmail = vm.FatherEmail,
+                MotherName = vm.MotherName,
+                MotherPhone = vm.MotherPhone,
+                MotherEmail = vm.MotherEmail,
+            };
 
-                var domainStudentPayload = new
+            using var createResp = await Api.PostAsJsonAsync($"{UserApi}/create-student", domainStudentPayload, ct);
+            if (!createResp.IsSuccessStatusCode)
+            {
+                var err = await createResp.Content.ReadAsStringAsync(ct);
+                ModelState.AddModelError("", $"Öğrenci profili oluşturulamadı: {err}");
+                if (User.IsInRole(RoleNames.Admin))
                 {
-                    Username = vm.Email.Split('@')[0],
-                    Email = vm.Email,
-                    Phone = vm.PhoneNumber,
-                    Address = vm.Address,
-                    Team = vm.Team ?? "",
-
-                    StudentName = fullName,
-                    StudentAge = vm.StudentAge,
-
-                    FatherName = vm.FatherName,
-                    FatherPhone = vm.FatherPhone,
-                    FatherEmail = vm.FatherEmail,
-                    MotherName = vm.MotherName,
-                    MotherPhone = vm.MotherPhone,
-                    MotherEmail = vm.MotherEmail
-                };
-
-                using var createResp = await Api.PostAsJsonAsync($"{UserApi}/create-student", domainStudentPayload, ct);
-                if (!createResp.IsSuccessStatusCode)
-                {
-                    var err = await createResp.Content.ReadAsStringAsync(ct);
-                    ModelState.AddModelError("", $"Öğrenci profili oluşturulamadı: {err}");
-                    if (User.IsInRole(RoleNames.Admin))
-                    {
-                        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassApi, ct) ?? new();
-                        vm.ClassOptions = classes
-                            .OrderBy(c => c.Name)
-                            .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
-                            .ToList();
-                    }
-                    return View(vm);
+                    var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassApi, ct) ?? new();
+                    vm.ClassOptions = classes
+                        .OrderBy(c => c.Name)
+                        .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
+                        .ToList();
                 }
+                return View(vm);
+            }
 
-                var created = await createResp.Content.ReadFromJsonAsync<CreatedStudentResponse>(cancellationToken: ct);
-                if (created is null || created.Id <= 0)
+            var created = await createResp.Content.ReadFromJsonAsync<CreatedStudentResponse>(cancellationToken: ct);
+            if (created is null || created.Id <= 0)
+            {
+                ModelState.AddModelError("", "Öğrenci profili oluşturuldu ancak Id okunamadı.");
+                if (User.IsInRole(RoleNames.Admin))
                 {
-                    ModelState.AddModelError("", "Öğrenci profili oluşturuldu ancak Id okunamadı.");
-                    if (User.IsInRole(RoleNames.Admin))
-                    {
-                        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassApi, ct) ?? new();
-                        vm.ClassOptions = classes
-                            .OrderBy(c => c.Name)
-                            .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
-                            .ToList();
-                    }
-                    return View(vm);
+                    var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassApi, ct) ?? new();
+                    vm.ClassOptions = classes
+                        .OrderBy(c => c.Name)
+                        .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
+                        .ToList();
                 }
+                return View(vm);
+            }
 
-                using var assignResp = await Api.PutAsync($"{UserApi}/{created.Id}/assign-class/{classId}", null, ct);
+            if (classId.HasValue)
+            {
+                using var assignResp = await Api.PutAsync($"{UserApi}/{created.Id}/assign-class/{classId.Value}", null, ct);
                 if (!assignResp.IsSuccessStatusCode)
                 {
                     var err = await assignResp.Content.ReadAsStringAsync(ct);
@@ -348,22 +344,10 @@ namespace Sportify.WebMVC.Controllers
                     return View(vm);
                 }
 
-                return RedirectToAction("Details", "ClassInfo", new { id = classId });
+                return RedirectToAction("Details", "ClassInfo", new { id = classId.Value });
             }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Student create akışında beklenmeyen hata.");
-                ModelState.AddModelError("", "Beklenmeyen bir hata oluştu.");
-                if (User.IsInRole(RoleNames.Admin))
-                {
-                    var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassApi, ct) ?? new();
-                    vm.ClassOptions = classes
-                        .OrderBy(c => c.Name)
-                        .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
-                        .ToList();
-                }
-                return View(vm);
-            }
+
+            return RedirectToAction("Index", "Students");
         }
 
         [HttpGet]

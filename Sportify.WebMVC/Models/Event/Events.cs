@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Microsoft.AspNetCore.Mvc.Rendering;
+using System.ComponentModel.DataAnnotations;
 
 namespace Sportify.WebMVC.Models.Event
 {
@@ -16,14 +17,48 @@ namespace Sportify.WebMVC.Models.Event
         public int Id { get; set; }
 
         [Required, StringLength(100)]
-        public string Title { get; set; } = string.Empty;
+        public string Title { get; set; } = "";
 
-        [DataType(DataType.Date)]
+        [Display(Name = "Tarih"), DataType(DataType.Date)]
         public DateTime EventDate { get; set; }
 
-        public string? Team { get; set; }
+        [Display(Name = "Başlangıç Saati"), DataType(DataType.Time)]
+        public TimeSpan StartTimeOfDay { get; set; } = new TimeSpan(18, 0, 0);
+
+        [Display(Name = "Bitiş Saati"), DataType(DataType.Time)]
+        public TimeSpan? EndTimeOfDay { get; set; }
 
         [StringLength(1000)]
         public string? Description { get; set; }
+
+        public string? Team { get; set; }
     }
+
+    public sealed class EventCreateVm
+    {
+        [Required, StringLength(100)]
+        public string Title { get; set; } = string.Empty;
+
+        [Display(Name = "Sınıf")]
+        [Required]
+        public int SelectedClassId { get; set; }
+
+        [Display(Name = "Zorunlu Katılım")]
+        public bool IsMandatory { get; set; } = false;
+
+        [Display(Name = "Tarih"), DataType(DataType.Date)]
+        public DateTime EventDate { get; set; } = DateTime.Today;
+
+        [Display(Name = "Başlangıç Saati"), DataType(DataType.Time)]
+        public TimeSpan StartTimeOfDay { get; set; } = new TimeSpan(18, 0, 0);
+
+        [Display(Name = "Bitiş Saati"), DataType(DataType.Time)]
+        public TimeSpan? EndTimeOfDay { get; set; }
+
+        [StringLength(1000)]
+        public string? Description { get; set; }
+
+        public List<SelectListItem> ClassOptions { get; set; } = new();
+    }
+
 }
