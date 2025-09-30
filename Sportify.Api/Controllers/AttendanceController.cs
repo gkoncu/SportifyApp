@@ -179,4 +179,70 @@ public sealed class AttendanceController : ControllerBase
             Items = list
         });
     }
+
+    // GET /api/Attendance/students/{classId}
+    [HttpGet("students/{classId:int}")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<ActionResult<IEnumerable<object>>> GetStudentsByClassForToday(int classId, CancellationToken ct)
+    {
+        var list = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.ClassId == classId && u.IsActive)
+            .OrderBy(u => u.StudentName)
+            .Select(u => new
+            {
+                Id = u.Id,
+                DisplayName = string.IsNullOrWhiteSpace(u.StudentName) ? u.Email : u.StudentName,
+                ClassId = u.ClassId
+            })
+            .ToListAsync(ct);
+
+        return Ok(list);
+    }
+
+    // POST /api/Attendance/mark
+    public sealed class AttendanceMarkDto
+    {
+        public int ClassId { get; set; }
+        public DateTime? DateUtc { get; set; }
+        public List<int> PresentIds { get; set; } = new();
+    }
+
+    [HttpPost("mark")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<IActionResult> MarkToday([FromBody] AttendanceMarkDto input, CancellationToken ct)
+    {
+        if (input.ClassId <= 0) return BadRequest("classId geçersiz.");
+
+        var date = (input.DateUtc ?? DateTime.UtcNow.Date).Date;
+
+        var now = DateTime.UtcNow;
+        var uid = User.GetUserId();
+
+        var existing = await _db.Attendances
+            .Where(a => a.ClassIdSnapshot == input.ClassId && a.EventDateUtcSnapshot == date && a.Status == AttendanceStatus.Present)
+            .ToListAsync(ct);
+
+        var existingSet = existing.Select(a => a.StudentId).ToHashSet();
+
+        var toAdd = input.PresentIds.Where(id => !existingSet.Contains(id)).ToList();
+        foreach (var sid in toAdd)
+        {
+            _db.Attendances.Add(new Domain.Entities.Attendance
+            {
+                StudentId = sid,
+                EventId = null,
+                Status = AttendanceStatus.Present,
+                Note = null,
+                RecordedBy = uid,
+                RecordedAt = now,
+                EventDateUtcSnapshot = date,
+                ClassIdSnapshot = input.ClassId
+            });
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
 }
