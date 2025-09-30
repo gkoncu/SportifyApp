@@ -283,14 +283,16 @@ namespace Sportify.WebMVC.Controllers
                 ClassId = classId,
                 StudentName = fullName,
                 StudentAge = vm.StudentAge,
+                Team = vm.Team,
+                Address = vm.Address,
+                Email = vm.Email,
+                Phone = vm.PhoneNumber,
                 FatherName = vm.FatherName,
                 FatherPhone = vm.FatherPhone,
                 FatherEmail = vm.FatherEmail,
                 MotherName = vm.MotherName,
                 MotherPhone = vm.MotherPhone,
                 MotherEmail = vm.MotherEmail,
-                Team = vm.Team,
-                Address = vm.Address
             };
 
             using var createResp = await Api.PostAsJsonAsync($"{UserApi}/create-student", domainStudentPayload, ct);
