@@ -1,9 +1,12 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Infrastructure.Auth;
-using Sportify.Shared.Constants;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models.Event;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Sportify.WebMVC.Models;
+using System.Text.Json;
 
 namespace Sportify.WebMVC.Controllers;
 
@@ -12,46 +15,159 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
     : BaseController(http, logger)
 {
     private const string ResourcePath = "/api/Event";
+    private const string ClassesApi = "/api/Class";
 
-    public async Task<IActionResult> Index()
+    private sealed class ApiEventListDto
     {
-        var events = await Api.GetFromJsonAsync<List<EventViewModel>>(ResourcePath) ?? new();
-        return View(events);
+        public int Id { get; set; }
+        public int? ClassId { get; set; }
+        public int Type { get; set; }
+        public DateTime StartTime { get; set; }
+        public DateTime? EndTime { get; set; }
+        public bool IsMandatory { get; set; }
+        public string? Title { get; set; }
     }
 
-    public IActionResult Create() => View(new EventViewModel { EventDate = DateTime.Today });
+    private sealed class ApiEventDetailDto
+    {
+        public int Id { get; set; }
+        public int? ClassId { get; set; }
+        public int Type { get; set; }
+        public DateTime StartTime { get; set; }
+        public DateTime? EndTime { get; set; }
+        public bool IsMandatory { get; set; }
+        public string? Title { get; set; }
+        public string? Description { get; set; }
+    }
+
+    public async Task<IActionResult> Index(CancellationToken ct)
+    {
+        var apiList = await Api.GetFromJsonAsync<List<ApiEventListDto>>(ResourcePath, ct) ?? new();
+
+        var vm = apiList.Select(e => new EventViewModel
+        {
+            Id = e.Id,
+            Title = e.Title ?? "",
+            EventDate = e.StartTime.Date,
+            Team = "",
+            Description = null
+        }).ToList();
+
+        return View(vm);
+    }
+
+    public async Task<IActionResult> Create(CancellationToken ct)
+    {
+        var vm = new EventCreateVm { EventDate = DateTime.Today };
+        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
+        vm.ClassOptions = classes
+            .OrderBy(c => c.Name)
+            .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
+            .ToList();
+        return View(vm);
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(EventViewModel vm)
+    public async Task<IActionResult> Create(EventCreateVm vm, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
+            vm.ClassOptions = classes
+                .OrderBy(c => c.Name)
+                .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
+                .ToList();
+            return View(vm);
+        }
+
+        var start = vm.EventDate.Date + vm.StartTimeOfDay;
+        DateTime? end = vm.EndTimeOfDay.HasValue ? vm.EventDate.Date + vm.EndTimeOfDay.Value : null;
+
+        var payload = new
+        {
+            ClassId = vm.SelectedClassId,
+            Type = 0,
+            StartTime = start,
+            EndTime = end,
+            IsMandatory = vm.IsMandatory,
+            Title = vm.Title,
+            Description = vm.Description,
+            Notes = (string?)null,
+            MatchDetail = (object?)null
+        };
+
+        var res = await Api.PostAsJsonAsync(ResourcePath, payload, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
+            vm.ClassOptions = classes
+                .OrderBy(c => c.Name)
+                .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
+                .ToList();
+
+            ModelState.AddModelError("", "Etkinlik oluşturulamadı. Lütfen alanları kontrol edin.");
+            return View(vm);
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Edit(int id, CancellationToken ct)
+    {
+        var dto = await Api.GetFromJsonAsync<ApiEventDetailDto>($"{ResourcePath}/{id}", ct);
+        if (dto is null) return NotFound();
+
+        var vm = new EventViewModel
+        {
+            Id = dto.Id,
+            Title = dto.Title ?? "",
+            EventDate = dto.StartTime.Date,
+            StartTimeOfDay = dto.StartTime.TimeOfDay,
+            EndTimeOfDay = dto.EndTime?.TimeOfDay,
+            Description = dto.Description
+        };
+
+        return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, EventViewModel vm, CancellationToken ct)
     {
         if (!ModelState.IsValid) return View(vm);
 
-        var res = await Api.PostAsJsonAsync(ResourcePath, vm);
-        return res.IsSuccessStatusCode ? RedirectToAction(nameof(Index)) : View(vm);
-    }
+        var start = vm.EventDate.Date + vm.StartTimeOfDay;
+        DateTime? end = vm.EndTimeOfDay.HasValue ? vm.EventDate.Date + vm.EndTimeOfDay.Value : null;
 
-    public async Task<IActionResult> Edit(int id)
-    {
-        var vm = await Api.GetFromJsonAsync<EventViewModel>($"{ResourcePath}/{id}");
-        return vm is null ? NotFound() : View(vm);
+        var payload = new
+        {
+            Id = id,
+            Type = 0,
+            StartTime = start,
+            EndTime = end,
+            IsMandatory = false,
+            Title = vm.Title,
+            Description = vm.Description,
+            Notes = (string?)null,
+            MatchDetail = (object?)null
+        };
+
+        var res = await Api.PutAsJsonAsync($"{ResourcePath}/{id}", payload, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            ModelState.AddModelError("", "Etkinlik güncellenemedi.");
+            return View(vm);
+        }
+
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, EventViewModel vm)
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return View(vm);
-
-        var res = await Api.PutAsJsonAsync($"{ResourcePath}/{id}", vm);
-        return res.IsSuccessStatusCode ? RedirectToAction(nameof(Index)) : View(vm);
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var res = await Api.DeleteAsync($"{ResourcePath}/{id}");
+        var res = await Api.DeleteAsync($"{ResourcePath}/{id}", ct);
         return RedirectToAction(nameof(Index));
     }
 }

@@ -63,7 +63,6 @@ namespace Sportify.WebMVC.Models
         [Phone] public string? MotherPhone { get; set; }
         [EmailAddress] public string? MotherEmail { get; set; }
 
-        [Required]
         public int? SelectedClassId { get; set; }
         public List<SelectListItem> ClassOptions { get; set; } = new();
     }

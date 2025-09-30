@@ -7,6 +7,8 @@
 
 <form asp-action="CreateStudent" method="post">
     @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="text-danger"></div>
+
 
     <div class="mb-3">
         <label asp-for="FirstName" class="form-label"></label>
