@@ -34,14 +34,14 @@ public sealed class UsersController : ControllerBase
             .AsNoTracking()
             .Where(u => u.ClassId == classId)
             .OrderBy(u =>
-                !string.IsNullOrWhiteSpace(u.StudentName) ? u.StudentName :
+                !string.IsNullOrWhiteSpace(u.FullName) ? u.FullName :
                 !string.IsNullOrWhiteSpace(u.Email) ? u.Email :
                                                             u.Username)
             .Select(u => new UserMiniDto
             {
                 Id = u.Id,
                 DisplayName =
-                    !string.IsNullOrWhiteSpace(u.StudentName) ? u.StudentName :
+                    !string.IsNullOrWhiteSpace(u.FullName) ? u.FullName :
                     !string.IsNullOrWhiteSpace(u.Email) ? u.Email :
                                                                  "-",
                 ClassId = u.ClassId
@@ -64,14 +64,14 @@ public sealed class UsersController : ControllerBase
             Phone = u.Phone,
             Address = u.Address,
             Team = u.Team,
-            StudentName = u.StudentName,
+            StudentName = u.FullName,
             StudentAge = u.StudentAge,
             FatherName = u.FatherName,
-            //FatherPhone = u.FatherPhone,
-            //FatherEmail = u.FatherEmail,
+            FatherPhone = u.FatherPhone,
+            FatherEmail = u.FatherEmail,
             MotherName = u.MotherName,
-            //MotherPhone = u.MotherPhone,
-            //MotherEmail = u.MotherEmail,
+            MotherPhone = u.MotherPhone,
+            MotherEmail = u.MotherEmail,
             ClassId = u.ClassId
         };
         return Ok(dto);
@@ -85,23 +85,22 @@ public sealed class UsersController : ControllerBase
         var u = await _db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (u is null) return NotFound();
 
-        var fullName = $"{req.FirstName?.Trim()} {req.LastName?.Trim()}".Trim();
+        var fullName = u.FullName;
         if (string.IsNullOrWhiteSpace(fullName))
             return BadRequest(new { error = "FirstName/LastName zorunlu." });
 
-        u.StudentName = fullName;
         u.StudentAge = req.StudentAge;
 
         u.Team = req.Team ?? "";
         u.Address = req.Address ?? u.Address;
 
         u.FatherName = req.FatherName ?? u.FatherName;
-        //u.FatherPhone = req.FatherPhone ?? u.FatherPhone;
-        //u.FatherEmail = req.FatherEmail ?? u.FatherEmail;
+        u.FatherPhone = req.FatherPhone ?? u.FatherPhone;
+        u.FatherEmail = req.FatherEmail ?? u.FatherEmail;
 
         u.MotherName = req.MotherName ?? u.MotherName;
-        //u.MotherPhone = req.MotherPhone ?? u.MotherPhone;
-        //u.MotherEmail = req.MotherEmail ?? u.MotherEmail;
+        u.MotherPhone = req.MotherPhone ?? u.MotherPhone;
+        u.MotherEmail = req.MotherEmail ?? u.MotherEmail;
 
         await _db.SaveChangesAsync(ct);
         return NoContent();
