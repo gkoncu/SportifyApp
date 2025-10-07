@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Identity;
 using System.Net;
 using System.Numerics;
+using Sportify.Infrastructure.Auth;
+using Sportify.WebMVC.Models.Helpers;
+using System.Text.Json;
 
 namespace Sportify.WebMVC.Controllers
 {
@@ -204,14 +207,6 @@ namespace Sportify.WebMVC.Controllers
         }
 
         // --------------------- STUDENTS ---------------------
-
-        [HttpGet]
-        public async Task<IActionResult> StudentDetails(int id, CancellationToken ct)
-        {
-            var dto = await Api.GetFromJsonAsync<StudentDetailVm>($"{UserApi}/{id}", ct);
-            if (dto is null) return NotFound();
-            return View(dto);
-        }
 
         [HttpGet]
         public async Task<IActionResult> CreateStudent(int? classId, CancellationToken ct)
@@ -420,6 +415,70 @@ namespace Sportify.WebMVC.Controllers
             if (string.IsNullOrWhiteSpace(full)) return "";
             var parts = full.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
             return parts[^1];
+        }
+
+        [Authorize(Policy = Policies.AdminOrCoach)]
+        public async Task<IActionResult> Students(CancellationToken ct)
+        {
+            const string UsersApi = "/api/User";
+            const string ClassesApi = "/api/Class";
+
+            var list = await Api.GetFromJsonAsync<List<StudentListItemViewModel>>($"{UsersApi}/students", ct)
+                       ?? new List<StudentListItemViewModel>();
+
+            var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
+            var classMap = classes.ToDictionary(c => c.Id, c => c.Name);
+
+            var result = new List<StudentListWithClassVm>(list.Count);
+            foreach (var s in list)
+            {
+                int? classId = null;
+                try
+                {
+                    using var resp = await Api.GetAsync($"{UsersApi}/{s.Id}", ct);
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        var json = await resp.Content.ReadAsStringAsync(ct);
+                        var user = JsonSerializer.Deserialize<UserDetailResponse>(json,
+                            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        classId = user?.ClassId;
+                    }
+                }
+                catch {}
+
+                var className = classId.HasValue && classMap.TryGetValue(classId.Value, out var name)
+                    ? name
+                    : "-";
+
+                result.Add(new StudentListWithClassVm
+                {
+                    Id = s.Id,
+                    FullName = s.FullName,
+                    ClassName = className
+                });
+            }
+
+            return View(result);
+        }
+
+        [Authorize(Policy = Policies.AdminOrCoach)]
+        public async Task<IActionResult> StudentDetails(int id, CancellationToken ct)
+        {
+            const string UsersApi = "/api/User";
+            const string ClassesApi = "/api/Class";
+
+            var user = await Api.GetFromJsonAsync<UserDetailResponse>($"{UsersApi}/{id}", ct);
+            if (user is null) return NotFound();
+
+            string? className = null;
+            if (user.ClassId.HasValue)
+            {
+                var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
+                className = classes.FirstOrDefault(c => c.Id == user.ClassId.Value)?.Name;
+            }
+
+            ViewBag.ClassName = className;
+            return View(user);
         }
 
         private sealed class CreatedStudentResponse
