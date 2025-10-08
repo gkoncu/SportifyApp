@@ -307,8 +307,8 @@ namespace Sportify.WebMVC.Controllers
                 return View(vm);
             }
 
-            var created = await createResp.Content.ReadFromJsonAsync<CreatedStudentResponse>(cancellationToken: ct);
-            if (created is null || created.Id <= 0)
+            var created = await createResp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            if (!created.TryGetProperty("id", out var idProp) || idProp.ValueKind != JsonValueKind.Number)
             {
                 ModelState.AddModelError("", "Öğrenci profili oluşturuldu ancak Id okunamadı.");
                 if (User.IsInRole(RoleNames.Admin))
@@ -322,9 +322,11 @@ namespace Sportify.WebMVC.Controllers
                 return View(vm);
             }
 
+            var newStudentId = idProp.GetInt32();
+
             if (classId.HasValue)
             {
-                using var assignResp = await Api.PutAsync($"{UserApi}/{created.Id}/assign-class/{classId.Value}", null, ct);
+                using var assignResp = await Api.PutAsync($"{UserApi}/{newStudentId}/assign-class/{classId.Value}", null, ct);
                 if (!assignResp.IsSuccessStatusCode)
                 {
                     var err = await assignResp.Content.ReadAsStringAsync(ct);
@@ -420,13 +422,11 @@ namespace Sportify.WebMVC.Controllers
         [Authorize(Policy = Policies.AdminOrCoach)]
         public async Task<IActionResult> Students(CancellationToken ct)
         {
-            const string UsersApi = "/api/User";
-            const string ClassesApi = "/api/Class";
 
-            var list = await Api.GetFromJsonAsync<List<StudentListItemViewModel>>($"{UsersApi}/students", ct)
+            var list = await Api.GetFromJsonAsync<List<StudentListItemViewModel>>($"{UserApi}/students", ct)
                        ?? new List<StudentListItemViewModel>();
 
-            var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
+            var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath, ct) ?? new();
             var classMap = classes.ToDictionary(c => c.Id, c => c.Name);
 
             var result = new List<StudentListWithClassVm>(list.Count);
@@ -435,7 +435,7 @@ namespace Sportify.WebMVC.Controllers
                 int? classId = null;
                 try
                 {
-                    using var resp = await Api.GetAsync($"{UsersApi}/{s.Id}", ct);
+                    using var resp = await Api.GetAsync($"{UserApi}/{s.Id}", ct);
                     if (resp.IsSuccessStatusCode)
                     {
                         var json = await resp.Content.ReadAsStringAsync(ct);
@@ -461,31 +461,41 @@ namespace Sportify.WebMVC.Controllers
             return View(result);
         }
 
-        [Authorize(Policy = Policies.AdminOrCoach)]
+        [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
         public async Task<IActionResult> StudentDetails(int id, CancellationToken ct)
         {
-            const string UsersApi = "/api/User";
-            const string ClassesApi = "/api/Class";
-
-            var user = await Api.GetFromJsonAsync<UserDetailResponse>($"{UsersApi}/{id}", ct);
+            var user = await Api.GetFromJsonAsync<UserDetailDto>($"{UserApi}/{id}", ct);
             if (user is null) return NotFound();
 
             string? className = null;
             if (user.ClassId.HasValue)
             {
-                var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
+                var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath, ct) ?? new();
                 className = classes.FirstOrDefault(c => c.Id == user.ClassId.Value)?.Name;
             }
-
             ViewBag.ClassName = className;
-            return View(user);
-        }
 
-        private sealed class CreatedStudentResponse
-        {
-            public int Id { get; set; }
-            public string? FullName { get; set; }
-            public int? ClassId { get; set; }
+
+            var vm = new StudentDetailVm
+            {
+                Id = user.Id,
+                FirstName = user.FirstName ?? string.Empty,
+                LastName = user.LastName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                Phone = user.Phone,
+                Address = user.Address ?? string.Empty,
+                Team = user.Team,
+                StudentAge = user.StudentAge,
+                FatherName = user.FatherName,
+                FatherPhone = user.FatherPhone,
+                FatherEmail = user.FatherEmail,
+                MotherName = user.MotherName,
+                MotherPhone = user.MotherPhone,
+                MotherEmail = user.MotherEmail,
+                ClassId = user.ClassId
+            };
+
+            return View(vm);
         }
     }
 

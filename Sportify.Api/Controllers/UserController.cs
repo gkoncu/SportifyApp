@@ -60,17 +60,30 @@ namespace Sportify.Api.Controllers
 
         [HttpGet("{id}")]
         [Authorize]
-        public async Task<IActionResult> GetById(int id)
+        public async Task<IActionResult> GetById(int id, CancellationToken ct)
         {
             var user = await _dbContext.Users
                 .Where(u => u.Id == id && u.Role == RoleNames.Student)
                 .Select(u => new
                 {
                     u.Id,
+                    u.FirstName,
+                    u.LastName,
                     u.FullName,
+                    u.Email,
+                    u.Phone,
+                    u.Address,
+                    u.Team,
+                    u.StudentAge,
+                    u.FatherName,
+                    u.FatherPhone,
+                    u.FatherEmail,
+                    u.MotherName,
+                    u.MotherPhone,
+                    u.MotherEmail,
                     u.ClassId
                 })
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct);
 
             return user is null ? NotFound() : Ok(user);
         }

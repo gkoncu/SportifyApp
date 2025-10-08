@@ -34,7 +34,7 @@ public sealed class UsersController(IHttpClientFactory http, ILogger<UsersContro
         var model = new ChangeClassViewModel
         {
             StudentId = student.Id,
-            StudentName = student.StudentName,
+            StudentName = student.FullName,
             SelectedClassId = student.ClassId,
             ClassList = classList.Select(c => new SelectListItem
             {

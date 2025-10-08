@@ -77,6 +77,7 @@ namespace Sportify.WebMVC.Models
 
         public string FirstName { get; set; } = "";
         public string LastName { get; set; } = "";
+        public string FullName => $"{FirstName} {LastName}";
         public int StudentAge { get; set; }
 
         public string? FatherName { get; set; }

@@ -3,7 +3,9 @@
     public class UserDetailResponse
     {
         public int Id { get; set; }
-        public string StudentName { get; set; } = string.Empty;
+        public string FirstName { get; set; } = "";
+        public string LastName { get; set; } = "";
+        public string FullName { get; set; } = "";
         public int? ClassId { get; set; }
     }
 }
