@@ -1,36 +1,74 @@
-﻿@model Sportify.WebMVC.Models.StudentDetailVm
+﻿@using Sportify.WebMVC.Models;
+@model Sportify.WebMVC.Models.StudentDetailVm;
 @{
-    ViewData["Title"] = "Öğrenci Detayı";
+    ViewData["Title"] = "Öğrenci Detay";
+    var className = ViewBag.ClassName as string;
 }
-<h2>@Model.StudentName</h2>
-<p><strong>Email:</strong> @Model.Email</p>
-@if (!string.IsNullOrWhiteSpace(Model.Phone))
-{
-     <p><strong>Telefon:</strong> @Model.Phone</p>
-}
-<p><strong>Adres:</strong> @Model.Address</p>
-@if (!string.IsNullOrWhiteSpace(Model.Team))
-{
-     <p><strong>Takım:</strong> @Model.Team</p>
-}
-<p><strong>Yaş:</strong> @Model.StudentAge</p>
 
-<h4>Veli İletişimleri</h4>
-<ul>
-    @if (!string.IsNullOrWhiteSpace(Model.FatherName) || !string.IsNullOrWhiteSpace(Model.FatherPhone) || !string.IsNullOrWhiteSpace(Model.FatherEmail))
-    {
-        <li><strong>Baba:</strong> @Model.FatherName (@Model.FatherPhone / @Model.FatherEmail)</li>
-    }
-    @if (!string.IsNullOrWhiteSpace(Model.MotherName) || !string.IsNullOrWhiteSpace(Model.MotherPhone) || !string.IsNullOrWhiteSpace(Model.MotherEmail))
-    {
-        <li><strong>Anne:</strong> @Model.MotherName (@Model.MotherPhone / @Model.MotherEmail)</li>
-    }
-</ul>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">@Model.FullName</h2>
+    <div class="d-flex gap-2">
+        <a asp-controller="People" asp-action="StudentEdit" asp-route-id="@Model.Id" class="btn btn-primary">Düzenle</a>
+        <a asp-controller="Users" asp-action="ChangeClass" asp-route-id="@Model.Id" class="btn btn-outline-primary">Sınıfa Ata</a>
+        <a asp-controller="People" asp-action="Students" class="btn btn-outline-secondary">Geri</a>
+    </div>
+</div>
 
-<div class="mt-3">
-    <a asp-action="StudentEdit" asp-route-id="@Model.Id" class="btn btn-primary">Düzenle</a>
-    @if (Model.ClassId.HasValue)
-    {
-        <a asp-controller="ClassInfo" asp-action="Details" asp-route-id="@Model.ClassId" class="btn btn-secondary">Sınıfa Dön</a>
-    }
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header">Profil</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Ad Soyad</dt>
+                    <dd class="col-sm-8">@Model.FullName</dd>
+
+                    <dt class="col-sm-4">Sınıf</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(className) ? className : "-")</dd>
+
+                    <dt class="col-sm-4">Yaş</dt>
+                    <dd class="col-sm-8">@(Model.StudentAge > 0 ? Model.StudentAge.ToString() : "-")</dd>
+
+                    <dt class="col-sm-4">Takım</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.Team) ? Model.Team : "-")</dd>
+
+                    <dt class="col-sm-4">Email</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.Email) ? Model.Email : "-")</dd>
+
+                    <dt class="col-sm-4">Telefon</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.Phone) ? Model.Phone : "-")</dd>
+
+                    <dt class="col-sm-4">Adres</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.Address) ? Model.Address : "-")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header">Veli Bilgileri</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Baba Adı</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.FatherName) ? Model.FatherName : "-")</dd>
+
+                    <dt class="col-sm-4">Baba Tel</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.FatherPhone) ? Model.FatherPhone : "-")</dd>
+
+                    <dt class="col-sm-4">Baba Email</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.FatherEmail) ? Model.FatherEmail : "-")</dd>
+
+                    <dt class="col-sm-4">Anne Adı</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.MotherName) ? Model.MotherName : "-")</dd>
+
+                    <dt class="col-sm-4">Anne Tel</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.MotherPhone) ? Model.MotherPhone : "-")</dd>
+
+                    <dt class="col-sm-4">Anne Email</dt>
+                    <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(Model.MotherEmail) ? Model.MotherEmail : "-")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
 </div>

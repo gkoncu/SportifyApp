@@ -1,0 +1,25 @@
+﻿@model Sportify.WebMVC.Models.StudentDetailVm
+@{
+    ViewData["Title"] = "Öğrenciyi Sil";
+    var className = ViewBag.ClassName as string;
+}
+
+<h2>@ViewData["Title"]</h2>
+<div class="alert alert-warning">
+    <strong>@Model.FirstName @Model.LastName</strong> adlı öğrenciyi silmek üzeresiniz.
+    Bu işlem geri alınamaz.
+</div>
+
+<dl class="row">
+    <dt class="col-sm-3">Ad Soyad</dt>
+    <dd class="col-sm-9">@Model.FirstName @Model.LastName</dd>
+
+    <dt class="col-sm-3">Sınıf</dt>
+    <dd class="col-sm-9">@(!string.IsNullOrWhiteSpace(className) ? className : "-")</dd>
+</dl>
+
+<form asp-action="StudentDeleteConfirmed" asp-controller="People" method="post">
+    <input type="hidden" name="id" value="@Model.Id" />
+    <a asp-action="Students" asp-controller="People" class="btn btn-outline-secondary">Vazgeç</a>
+    <button type="submit" class="btn btn-danger ms-2">Evet, Sil</button>
+</form>

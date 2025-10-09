@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Identity;
 using System.Net;
 using System.Numerics;
+using Sportify.Infrastructure.Auth;
+using Sportify.WebMVC.Models.Helpers;
+using System.Text.Json;
 
 namespace Sportify.WebMVC.Controllers
 {
@@ -206,14 +209,6 @@ namespace Sportify.WebMVC.Controllers
         // --------------------- STUDENTS ---------------------
 
         [HttpGet]
-        public async Task<IActionResult> StudentDetails(int id, CancellationToken ct)
-        {
-            var dto = await Api.GetFromJsonAsync<StudentDetailVm>($"{UserApi}/{id}", ct);
-            if (dto is null) return NotFound();
-            return View(dto);
-        }
-
-        [HttpGet]
         public async Task<IActionResult> CreateStudent(int? classId, CancellationToken ct)
         {
             var vm = new CreateStudentVm
@@ -281,7 +276,8 @@ namespace Sportify.WebMVC.Controllers
             var domainStudentPayload = new
             {
                 ClassId = classId,
-                StudentName = fullName,
+                FirstName = vm.FirstName,
+                LastName = vm.LastName,
                 StudentAge = vm.StudentAge,
                 Team = vm.Team,
                 Address = vm.Address,
@@ -311,8 +307,8 @@ namespace Sportify.WebMVC.Controllers
                 return View(vm);
             }
 
-            var created = await createResp.Content.ReadFromJsonAsync<CreatedStudentResponse>(cancellationToken: ct);
-            if (created is null || created.Id <= 0)
+            var created = await createResp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            if (!created.TryGetProperty("id", out var idProp) || idProp.ValueKind != JsonValueKind.Number)
             {
                 ModelState.AddModelError("", "Öğrenci profili oluşturuldu ancak Id okunamadı.");
                 if (User.IsInRole(RoleNames.Admin))
@@ -326,9 +322,11 @@ namespace Sportify.WebMVC.Controllers
                 return View(vm);
             }
 
+            var newStudentId = idProp.GetInt32();
+
             if (classId.HasValue)
             {
-                using var assignResp = await Api.PutAsync($"{UserApi}/{created.Id}/assign-class/{classId.Value}", null, ct);
+                using var assignResp = await Api.PutAsync($"{UserApi}/{newStudentId}/assign-class/{classId.Value}", null, ct);
                 if (!assignResp.IsSuccessStatusCode)
                 {
                     var err = await assignResp.Content.ReadAsStringAsync(ct);
@@ -359,8 +357,8 @@ namespace Sportify.WebMVC.Controllers
             var vm = new StudentEditVm
             {
                 Id = dto.Id,
-                FirstName = SplitFirst(dto.StudentName),
-                LastName = SplitLast(dto.StudentName),
+                FirstName = dto.FirstName,
+                LastName = dto.LastName,
                 StudentAge = dto.StudentAge,
                 Team = dto.Team,
                 Address = dto.Address,
@@ -396,7 +394,7 @@ namespace Sportify.WebMVC.Controllers
                 motherEmail = vm.MotherEmail
             };
 
-            var resp = await Api.PutAsJsonAsync($"/api/User/{vm.Id}", body, ct);
+            var resp = await Api.PutAsJsonAsync($"{AccountsPath}/profile/{vm.Id}", body, ct);
             if (!resp.IsSuccessStatusCode)
             {
                 var err = await resp.Content.ReadAsStringAsync(ct);
@@ -421,11 +419,125 @@ namespace Sportify.WebMVC.Controllers
             return parts[^1];
         }
 
-        private sealed class CreatedStudentResponse
+        [Authorize(Policy = Policies.AdminOrCoach)]
+        public async Task<IActionResult> Students(CancellationToken ct)
         {
-            public int Id { get; set; }
-            public string? StudentName { get; set; }
-            public int? ClassId { get; set; }
+
+            var list = await Api.GetFromJsonAsync<List<StudentListItemViewModel>>($"{UserApi}/students", ct)
+                       ?? new List<StudentListItemViewModel>();
+
+            var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath, ct) ?? new();
+            var classMap = classes.ToDictionary(c => c.Id, c => c.Name);
+
+            var result = new List<StudentListWithClassVm>(list.Count);
+            foreach (var s in list)
+            {
+                int? classId = null;
+                try
+                {
+                    using var resp = await Api.GetAsync($"{UserApi}/{s.Id}", ct);
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        var json = await resp.Content.ReadAsStringAsync(ct);
+                        var user = JsonSerializer.Deserialize<UserDetailResponse>(json,
+                            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        classId = user?.ClassId;
+                    }
+                }
+                catch {}
+
+                var className = classId.HasValue && classMap.TryGetValue(classId.Value, out var name)
+                    ? name
+                    : "-";
+
+                result.Add(new StudentListWithClassVm
+                {
+                    Id = s.Id,
+                    FullName = s.FullName,
+                    ClassName = className
+                });
+            }
+
+            return View(result);
+        }
+
+        [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+        public async Task<IActionResult> StudentDetails(int id, CancellationToken ct)
+        {
+            var user = await Api.GetFromJsonAsync<UserDetailDto>($"{UserApi}/{id}", ct);
+            if (user is null) return NotFound();
+
+            string? className = null;
+            if (user.ClassId.HasValue)
+            {
+                var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath, ct) ?? new();
+                className = classes.FirstOrDefault(c => c.Id == user.ClassId.Value)?.Name;
+            }
+            ViewBag.ClassName = className;
+
+
+            var vm = new StudentDetailVm
+            {
+                Id = user.Id,
+                FirstName = user.FirstName ?? string.Empty,
+                LastName = user.LastName ?? string.Empty,
+                Email = user.Email ?? string.Empty,
+                Phone = user.Phone,
+                Address = user.Address ?? string.Empty,
+                Team = user.Team,
+                StudentAge = user.StudentAge,
+                FatherName = user.FatherName,
+                FatherPhone = user.FatherPhone,
+                FatherEmail = user.FatherEmail,
+                MotherName = user.MotherName,
+                MotherPhone = user.MotherPhone,
+                MotherEmail = user.MotherEmail,
+                ClassId = user.ClassId
+            };
+
+            return View(vm);
+        }
+
+        [HttpGet]
+        [Authorize(Roles = $"{RoleNames.Admin}")]
+        public async Task<IActionResult> StudentDelete(int id, CancellationToken ct)
+        {
+            var dto = await Api.GetFromJsonAsync<UserDetailDto>($"{UserApi}/{id}", ct);
+            if (dto is null) return NotFound();
+
+            string? className = null;
+            if (dto.ClassId.HasValue)
+            {
+                var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath, ct) ?? new();
+                className = classes.FirstOrDefault(c => c.Id == dto.ClassId.Value)?.Name;
+            }
+            ViewBag.ClassName = className;
+
+            var vm = new StudentDetailVm
+            {
+                Id = dto.Id,
+                FirstName = dto.FirstName ?? string.Empty,
+                LastName = dto.LastName ?? string.Empty,
+                ClassId = dto.ClassId
+            };
+
+            return View(vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = $"{RoleNames.Admin}")]
+        public async Task<IActionResult> StudentDeleteConfirmed(int id, CancellationToken ct)
+        {
+            using var resp = await Api.DeleteAsync($"{UserApi}/{id}", ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                TempData["Error"] = "Öğrenci silinemedi.";
+                return RedirectToAction(nameof(StudentDetails), new { id });
+            }
+
+            TempData["Info"] = "Öğrenci silindi.";
+            return RedirectToAction(nameof(Students));
         }
     }
 

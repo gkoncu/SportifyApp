@@ -91,9 +91,10 @@ public sealed class UpdateUserRequest
 
 public sealed class CreateStudentRequest
 {
-    public string StudentName { get; set; } = "";
-    public int StudentAge { get; set; }
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
 
+    public int StudentAge { get; set; }
     public string? Team { get; set; }
     public string? Address { get; set; }
 
