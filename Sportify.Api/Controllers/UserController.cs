@@ -139,5 +139,30 @@ namespace Sportify.Api.Controllers
             });
         }
 
+        [HttpDelete("{id:int}")]
+        [Authorize(Roles = RoleNames.Admin)]
+        public async Task<IActionResult> DeleteStudent(int id, CancellationToken ct)
+        {
+            var user = await _dbContext.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (user is null) return NotFound();
+
+            if (!string.Equals(user.Role, RoleNames.Student, StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { error = "Bu uç yalnız öğrenci kayıtlarını silebilir." });
+
+            var att = await _dbContext.Attendances.Where(a => a.StudentId == id).ToListAsync(ct);
+            if (att.Count > 0) _dbContext.Attendances.RemoveRange(att);
+
+            var docs = await _dbContext.Documents.Where(d => d.UserId == id).ToListAsync(ct);
+            if (docs.Count > 0) _dbContext.Documents.RemoveRange(docs);
+
+            var prog = await _dbContext.Progresses.Where(p => p.UserId == id).ToListAsync(ct);
+            if (prog.Count > 0) _dbContext.Progresses.RemoveRange(prog);
+
+            _dbContext.Users.Remove(user);
+            await _dbContext.SaveChangesAsync(ct);
+
+            return NoContent();
+        }
+
     }
 }
