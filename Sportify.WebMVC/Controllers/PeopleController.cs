@@ -351,7 +351,7 @@ namespace Sportify.WebMVC.Controllers
         [HttpGet]
         public async Task<IActionResult> StudentEdit(int id, CancellationToken ct)
         {
-            var dto = await Api.GetFromJsonAsync<StudentDetailVm>($"{AccountsPath}/{id}", ct);
+            var dto = await Api.GetFromJsonAsync<StudentDetailVm>($"{UserApi}/{id}", ct);
             if (dto is null) return NotFound();
 
             var vm = new StudentEditVm
@@ -394,7 +394,7 @@ namespace Sportify.WebMVC.Controllers
                 motherEmail = vm.MotherEmail
             };
 
-            var resp = await Api.PutAsJsonAsync($"/api/User/{vm.Id}", body, ct);
+            var resp = await Api.PutAsJsonAsync($"{AccountsPath}/profile/{vm.Id}", body, ct);
             if (!resp.IsSuccessStatusCode)
             {
                 var err = await resp.Content.ReadAsStringAsync(ct);

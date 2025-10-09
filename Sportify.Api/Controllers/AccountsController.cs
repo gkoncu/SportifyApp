@@ -102,24 +102,61 @@ public sealed class AccountsController : ControllerBase
         return Ok(list);
     }
 
-    [HttpPut("{id:guid}/profile")]
-    [Authorize(Policy = Policies.AdminOrCoach)]
-    public async Task<IActionResult> UpdateProfile(Guid id, [FromBody] UpdateAccountProfileRequest req, CancellationToken ct)
+    //[HttpPut("{id:guid}/profile")]
+    //[Authorize(Policy = Policies.AdminOrCoach)]
+    //public async Task<IActionResult> UpdateProfile(Guid id, [FromBody] UpdateAccountProfileRequest req, CancellationToken ct)
+    //{
+    //    if (!ModelState.IsValid) return ValidationProblem(ModelState);
+    //    if (!IsAdmin && MeId != id) return Forbid();
+
+    //    var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+    //    if (u is null) return NotFound();
+
+    //    u.FirstName = req.FirstName;
+    //    u.LastName = req.LastName;
+    //    if (req.PhoneNumber is not null) u.PhoneNumber = req.PhoneNumber;
+    //    if (!string.IsNullOrWhiteSpace(req.PhotoUrl)) u.PhotoUrl = req.PhotoUrl;
+
+    //    var res = await _userManager.UpdateAsync(u);
+    //    if (!res.Succeeded) return BadRequest(res.Errors);
+
+    //    return NoContent();
+    //}
+
+    [HttpPut("profile")]
+    [HttpPut("profile/{id:int}")]
+    [Authorize]
+    public async Task<IActionResult> UpdateProfile(
+    [FromBody] UpdateStudentRequest dto,
+    [FromRoute] int? id,
+    [FromServices] AutoMapper.IMapper mapper,
+    [FromServices] AppDbContext db,
+    CancellationToken ct)
     {
-        if (!ModelState.IsValid) return ValidationProblem(ModelState);
-        if (!IsAdmin && MeId != id) return Forbid();
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
 
-        var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (u is null) return NotFound();
+        int? targetId = id;
 
-        u.FirstName = req.FirstName;
-        u.LastName = req.LastName;
-        if (req.PhoneNumber is not null) u.PhoneNumber = req.PhoneNumber;
-        if (!string.IsNullOrWhiteSpace(req.PhotoUrl)) u.PhotoUrl = req.PhotoUrl;
+        if (!targetId.HasValue)
+        {
+            var nameId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(nameId, out var selfId))
+                return Unauthorized();
+            targetId = selfId;
+        }
+        else
+        {
+            if (!(User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Coach)))
+                return Forbid();
+        }
 
-        var res = await _userManager.UpdateAsync(u);
-        if (!res.Succeeded) return BadRequest(res.Errors);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == targetId.Value, ct);
+        if (user is null) return NotFound();
 
+        mapper.Map(dto, user);
+
+        await db.SaveChangesAsync(ct);
         return NoContent();
     }
 
