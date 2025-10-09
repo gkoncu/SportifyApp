@@ -351,7 +351,7 @@ namespace Sportify.WebMVC.Controllers
         [HttpGet]
         public async Task<IActionResult> StudentEdit(int id, CancellationToken ct)
         {
-            var dto = await Api.GetFromJsonAsync<StudentDetailVm>($"{UserApi}/{id}", ct);
+            var dto = await Api.GetFromJsonAsync<StudentDetailVm>($"{AccountsPath}/{id}", ct);
             if (dto is null) return NotFound();
 
             var vm = new StudentEditVm
