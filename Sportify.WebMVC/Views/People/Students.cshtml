@@ -29,6 +29,11 @@
                     <td>@(string.IsNullOrWhiteSpace(s.ClassName) ? "-" : s.ClassName)</td>
                     <td class="text-end">
                         <a asp-controller="People"
+                           asp-action="StudentDelete"
+                           asp-route-id="@s.Id"
+                           class="btn btn-sm btn-outline-danger ms-1">Sil</a>
+
+                        <a asp-controller="People"
                            asp-action="StudentDetails"
                            asp-route-id="@s.Id"
                            class="btn btn-sm btn-outline-secondary">Detay</a>

@@ -502,7 +502,7 @@ namespace Sportify.WebMVC.Controllers
         [Authorize(Roles = $"{RoleNames.Admin}")]
         public async Task<IActionResult> StudentDelete(int id, CancellationToken ct)
         {
-            var dto = await Api.GetFromJsonAsync<Sportify.WebMVC.Models.Helpers.UserDetailDto>($"{UserApi}/{id}", ct);
+            var dto = await Api.GetFromJsonAsync<UserDetailDto>($"{UserApi}/{id}", ct);
             if (dto is null) return NotFound();
 
             string? className = null;
