@@ -497,6 +497,48 @@ namespace Sportify.WebMVC.Controllers
 
             return View(vm);
         }
+
+        [HttpGet]
+        [Authorize(Roles = $"{RoleNames.Admin}")]
+        public async Task<IActionResult> StudentDelete(int id, CancellationToken ct)
+        {
+            var dto = await Api.GetFromJsonAsync<Sportify.WebMVC.Models.Helpers.UserDetailDto>($"{UserApi}/{id}", ct);
+            if (dto is null) return NotFound();
+
+            string? className = null;
+            if (dto.ClassId.HasValue)
+            {
+                var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesPath, ct) ?? new();
+                className = classes.FirstOrDefault(c => c.Id == dto.ClassId.Value)?.Name;
+            }
+            ViewBag.ClassName = className;
+
+            var vm = new StudentDetailVm
+            {
+                Id = dto.Id,
+                FirstName = dto.FirstName ?? string.Empty,
+                LastName = dto.LastName ?? string.Empty,
+                ClassId = dto.ClassId
+            };
+
+            return View(vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = $"{RoleNames.Admin}")]
+        public async Task<IActionResult> StudentDeleteConfirmed(int id, CancellationToken ct)
+        {
+            using var resp = await Api.DeleteAsync($"{UserApi}/{id}", ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                TempData["Error"] = "Öğrenci silinemedi.";
+                return RedirectToAction(nameof(StudentDetails), new { id });
+            }
+
+            TempData["Info"] = "Öğrenci silindi.";
+            return RedirectToAction(nameof(Students));
+        }
     }
 
 }
