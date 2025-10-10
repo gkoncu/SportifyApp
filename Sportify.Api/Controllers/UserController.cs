@@ -46,8 +46,19 @@ namespace Sportify.Api.Controllers
         [HttpGet("students")]
         public async Task<IActionResult> GetAllStudents()
         {
-            var students = await _dbContext.Users
-                .Where(u => u.Role == RoleNames.Student)
+            var q = _dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.Role == RoleNames.Student);
+
+            if (User.IsCoach())
+            {
+                var me = User.GetUserId();
+                if (me is null) return Forbid();
+
+                q = q.Where(u => u.Class != null && u.Class.CoachId == me);
+            }
+
+            var students = await q
                 .Select(u => new
                 {
                     u.Id,
@@ -62,30 +73,40 @@ namespace Sportify.Api.Controllers
         [Authorize]
         public async Task<IActionResult> GetById(int id, CancellationToken ct)
         {
-            var user = await _dbContext.Users
-                .Where(u => u.Id == id && u.Role == RoleNames.Student)
-                .Select(u => new
-                {
-                    u.Id,
-                    u.FirstName,
-                    u.LastName,
-                    u.FullName,
-                    u.Email,
-                    u.Phone,
-                    u.Address,
-                    u.Team,
-                    u.StudentAge,
-                    u.FatherName,
-                    u.FatherPhone,
-                    u.FatherEmail,
-                    u.MotherName,
-                    u.MotherPhone,
-                    u.MotherEmail,
-                    u.ClassId
-                })
-                .FirstOrDefaultAsync(ct);
+            var u = await _dbContext.Users
+                .Include(x => x.Class)
+                .FirstOrDefaultAsync(x => x.Id == id && x.Role == RoleNames.Student, ct);
 
-            return user is null ? NotFound() : Ok(user);
+            if (u is null) return NotFound();
+
+            if (User.IsCoach())
+            {
+                var me = User.GetUserId();
+                if (me is null || u.Class == null || u.Class.CoachId != me)
+                    return Forbid();
+            }
+
+            var dto = new
+            {
+                u.Id,
+                u.FirstName,
+                u.LastName,
+                u.FullName,
+                u.Email,
+                u.Phone,
+                u.Address,
+                u.Team,
+                u.StudentAge,
+                u.FatherName,
+                u.FatherPhone,
+                u.FatherEmail,
+                u.MotherName,
+                u.MotherPhone,
+                u.MotherEmail,
+                u.ClassId
+            };
+
+            return Ok(dto);
         }
 
         [HttpPost("create-student")]
@@ -115,7 +136,6 @@ namespace Sportify.Api.Controllers
 
             return Ok(new { student.Id });
         }
-
 
         [HttpPut("{id}/assign-class/{classId}")]
         [Authorize]

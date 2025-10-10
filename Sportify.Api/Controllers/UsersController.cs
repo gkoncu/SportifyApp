@@ -57,6 +57,21 @@ public sealed class UsersController : ControllerBase
         var u = await _db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (u is null) return NotFound();
 
+        if (User.IsCoach())
+        {
+            if (!u.ClassId.HasValue) return Forbid();
+
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+
+            var ownerCoachId = await _db.Classes
+                .Where(c => c.Id == u.ClassId.Value)
+                .Select(c => c.CoachId)
+                .FirstOrDefaultAsync(ct);
+
+            if (ownerCoachId != me) return Forbid();
+        }
+
         var dto = new UserDetailDto
         {
             Id = u.Id,
@@ -78,6 +93,7 @@ public sealed class UsersController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = RoleNames.Admin + "," + RoleNames.Coach)]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateUserRequest req, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
@@ -85,13 +101,28 @@ public sealed class UsersController : ControllerBase
         var u = await _db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (u is null) return NotFound();
 
+        if (User.IsCoach())
+        {
+            if (!u.ClassId.HasValue) return Forbid();
+
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+
+            var ownerCoachId = await _db.Classes
+                .Where(c => c.Id == u.ClassId.Value)
+                .Select(c => c.CoachId)
+                .FirstOrDefaultAsync(ct);
+
+            if (ownerCoachId != me) return Forbid();
+        }
+
         var fullName = u.FullName;
         if (string.IsNullOrWhiteSpace(fullName))
             return BadRequest(new { error = "FirstName/LastName zorunlu." });
 
         u.StudentAge = req.StudentAge;
 
-        u.Team = req.Team ?? "";
+        u.Team = req.Team ?? u.Team;
         u.Address = req.Address ?? u.Address;
 
         u.FatherName = req.FatherName ?? u.FatherName;
@@ -106,5 +137,3 @@ public sealed class UsersController : ControllerBase
         return NoContent();
     }
 }
-
-
