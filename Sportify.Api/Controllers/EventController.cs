@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using System.Linq;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Event;
@@ -122,41 +123,9 @@ public sealed class EventController : ControllerBase
         _db.Events.Add(entity);
         await _db.SaveChangesAsync(ct);
 
-        if (entity.IsMandatory && entity.ClassId.HasValue && entity.StartAt.Date == DateTime.UtcNow.Date)
+        if (entity.IsMandatory && entity.ClassId.HasValue)
         {
-            var studentIds = await _db.Classes
-                .AsNoTracking()
-                .Where(c => c.Id == entity.ClassId.Value && c.IsActive)
-                .SelectMany(c => c.Students.Where(u => u.IsActive).Select(u => u.Id))
-                .ToListAsync(ct);
-
-            if (studentIds.Count > 0)
-            {
-                var exists = await _db.Attendances
-                    .AsNoTracking()
-                    .Where(a => a.EventId == entity.Id)
-                    .Select(a => a.StudentId)
-                    .ToListAsync(ct);
-
-                var missing = studentIds.Except(exists).ToList();
-                if (missing.Count > 0)
-                {
-                    foreach (var sid in missing)
-                    {
-                        _db.Attendances.Add(new Attendance
-                        {
-                            EventId = entity.Id,
-                            StudentId = sid,
-                            Status = AttendanceStatus.Unknown,
-                            RecordedBy = null,
-                            RecordedAt = null,
-                            EventDateUtcSnapshot = entity.StartAt,
-                            ClassIdSnapshot = entity.ClassId
-                        });
-                    }
-                    await _db.SaveChangesAsync(ct);
-                }
-            }
+            await EnsureMandatoryAttendanceAsync(entity.Id, entity.ClassId.Value, entity.StartAt, ct);
         }
 
         var dto = new EventDetailDto
@@ -234,6 +203,12 @@ public sealed class EventController : ControllerBase
         }
 
         await _db.SaveChangesAsync(ct);
+
+        if (e.IsMandatory && e.ClassId.HasValue)
+        {
+            await EnsureMandatoryAttendanceAsync(e.Id, e.ClassId.Value, e.StartAt, ct);
+        }
+
         return NoContent();
     }
 
@@ -248,5 +223,43 @@ public sealed class EventController : ControllerBase
         _db.Events.Remove(e);
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    private async Task EnsureMandatoryAttendanceAsync(int eventId, int classId, DateTime eventDate, CancellationToken ct)
+    {
+        var studentIds = await _db.Classes
+            .AsNoTracking()
+            .Where(c => c.Id == classId && c.IsActive)
+            .SelectMany(c => c.Students.Where(u => u.IsActive).Select(u => u.Id))
+            .ToListAsync(ct);
+
+        if (studentIds.Count == 0)
+            return;
+
+        var existing = await _db.Attendances
+            .AsNoTracking()
+            .Where(a => a.EventId == eventId)
+            .Select(a => a.StudentId)
+            .ToListAsync(ct);
+
+        var missing = studentIds.Except(existing).ToList();
+        if (missing.Count == 0)
+            return;
+
+        foreach (var sid in missing)
+        {
+            _db.Attendances.Add(new Attendance
+            {
+                EventId = eventId,
+                StudentId = sid,
+                Status = AttendanceStatus.Unknown,
+                RecordedBy = null,
+                RecordedAt = null,
+                EventDateUtcSnapshot = eventDate,
+                ClassIdSnapshot = classId
+            });
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 }

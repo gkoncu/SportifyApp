@@ -1,0 +1,90 @@
+@model Sportify.WebMVC.Models.Attendance.EventAttendanceVm
+@using Sportify.Shared.Constants
+@{
+    ViewData["Title"] = "Etkinlik Yoklaması";
+    var statuses = Enum.GetValues<AttendanceStatus>();
+    string FormatDate(DateTime? dt) => dt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "-";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="mb-1">@ViewData["Title"]</h2>
+        <div class="text-muted">@FormatDate(Model.StartAt) @(Model.EndAt.HasValue ? $"- {FormatDate(Model.EndAt)}" : string.Empty)</div>
+        <div class="small text-muted">@(Model.IsMandatory ? "Zorunlu etkinlik" : "Opsiyonel etkinlik")</div>
+    </div>
+    <div>
+        <a asp-action="Index" asp-route-classId="@Model.ClassId" class="btn btn-outline-secondary">Programa Dön</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string s)
+{
+    <div class="alert alert-success">@s</div>
+}
+@if (TempData["Error"] is string e)
+{
+    <div class="alert alert-danger">@e</div>
+}
+
+<form asp-action="UpdateEvent" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="EventId" value="@Model.EventId" />
+
+    <div class="d-flex justify-content-end mb-3">
+        <button type="button" id="markAllPresent" class="btn btn-sm btn-outline-success">Tümünü "Katıldı" işaretle</button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Öğrenci</th>
+                    <th scope="col" style="width:180px;">Durum</th>
+                    <th scope="col">Not</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < Model.Items.Count; i++)
+                {
+                    var item = Model.Items[i];
+                    <tr>
+                        <td>
+                            @item.StudentName
+                            <input type="hidden" name="Items[@i].StudentId" value="@item.StudentId" />
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" name="Items[@i].Status" data-attendance-select>
+                                @foreach (var status in statuses)
+                                {
+                                    var value = (int)status;
+                                    <option value="@value" @(item.Status == status ? "selected" : null)>@status.ToString()</option>
+                                }
+                            </select>
+                        </td>
+                        <td>
+                            <input class="form-control form-control-sm" type="text" name="Items[@i].Note" value="@item.Note" maxlength="256" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="text-end">
+        <button type="submit" class="btn btn-primary">Yoklamayı Kaydet</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            const markAllBtn = document.getElementById('markAllPresent');
+            if (!markAllBtn) return;
+            markAllBtn.addEventListener('click', function () {
+                document.querySelectorAll('select[data-attendance-select]').forEach(function (select) {
+                    select.value = '@((int)AttendanceStatus.Present)';
+                });
+            });
+        })();
+    </script>
+}

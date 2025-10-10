@@ -6,6 +6,10 @@ public class EventAttendanceListDto
 {
     public int EventId { get; set; }
     public int? ClassId { get; set; }
+    public DateTime? StartAt { get; set; }
+    public DateTime? EndAt { get; set; }
+    public string? Title { get; set; }
+    public bool IsMandatory { get; set; }
     public List<EventAttendanceItemDto> Items { get; set; } = new();
 }
 
@@ -45,4 +49,32 @@ public class StudentAttendanceHistoryItem
     public string? Title { get; set; }
     public AttendanceStatus Status { get; set; }
     public string? Note { get; set; }
+}
+
+public class ClassAttendanceScheduleDto
+{
+    public int ClassId { get; set; }
+    public DateTime RangeStartUtc { get; set; }
+    public DateTime RangeEndUtc { get; set; }
+    public List<ClassAttendanceScheduleItemDto> Events { get; set; } = new();
+}
+
+public class ClassAttendanceScheduleItemDto
+{
+    public int EventId { get; set; }
+    public DateTime StartAt { get; set; }
+    public DateTime? EndAt { get; set; }
+    public bool IsMandatory { get; set; }
+    public string? Title { get; set; }
+    public AttendanceSummaryDto Summary { get; set; } = new();
+}
+
+public class AttendanceSummaryDto
+{
+    public int Total { get; set; }
+    public int Present { get; set; }
+    public int Absent { get; set; }
+    public int Excused { get; set; }
+    public int Late { get; set; }
+    public int Unknown { get; set; }
 }
