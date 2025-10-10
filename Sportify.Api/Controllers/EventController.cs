@@ -54,6 +54,71 @@ public sealed class EventController : ControllerBase
         return Ok(list);
     }
 
+    // GET /api/Event/class/{classId}/schedule
+    [HttpGet("class/{classId:int}/schedule")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<ActionResult<List<ClassScheduleItemDto>>> GetClassSchedule(
+        int classId,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        CancellationToken ct)
+    {
+        if (User.IsCoach())
+        {
+            var me = User.GetUserId();
+            if (me is null) return Forbid();
+
+            var ownsClass = await _db.Classes
+                .AsNoTracking()
+                .AnyAsync(c => c.Id == classId && c.CoachId == me, ct);
+
+            if (!ownsClass) return Forbid();
+        }
+
+        var start = from ?? DateTime.UtcNow.Date.AddDays(-7);
+        var end = to ?? DateTime.UtcNow.Date.AddDays(30);
+
+        var data = await _db.Events
+            .AsNoTracking()
+            .Where(e => e.ClassId == classId && e.IsActive)
+            .Where(e => e.StartAt >= start && e.StartAt <= end)
+            .OrderBy(e => e.StartAt)
+            .Select(e => new
+            {
+                EventId = e.Id,
+                StartAtUtc = e.StartAt,
+                EndAtUtc = e.EndAt,
+                Title = e.Title,
+                IsMandatory = e.IsMandatory,
+                Expected = e.Class != null ? e.Class.Students.Count(s => s.IsActive) : 0,
+                Total = e.Attendances.Count(),
+                Present = e.Attendances.Count(a => a.Status == AttendanceStatus.Present),
+                Absent = e.Attendances.Count(a => a.Status == AttendanceStatus.Absent),
+                Excused = e.Attendances.Count(a => a.Status == AttendanceStatus.Excused),
+                Late = e.Attendances.Count(a => a.Status == AttendanceStatus.Late),
+                UnknownMarked = e.Attendances.Count(a => a.Status == AttendanceStatus.Unknown)
+            })
+            .ToListAsync(ct);
+
+        var list = data.Select(e => new ClassScheduleItemDto
+        {
+            EventId = e.EventId,
+            StartAtUtc = e.StartAtUtc,
+            EndAtUtc = e.EndAtUtc,
+            Title = e.Title,
+            IsMandatory = e.IsMandatory,
+            ExpectedStudentCount = e.Expected,
+            AttendanceTotal = e.Total,
+            PresentCount = e.Present,
+            AbsentCount = e.Absent,
+            ExcusedCount = e.Excused,
+            LateCount = e.Late,
+            UnknownCount = e.UnknownMarked + Math.Max(0, e.Expected - e.Total)
+        }).ToList();
+
+        return Ok(list);
+    }
+
     // GET /api/Event/{id}
     [HttpGet("{id:int}")]
     public async Task<ActionResult<EventDetailDto>> GetById(int id, CancellationToken ct)
@@ -122,41 +187,9 @@ public sealed class EventController : ControllerBase
         _db.Events.Add(entity);
         await _db.SaveChangesAsync(ct);
 
-        if (entity.IsMandatory && entity.ClassId.HasValue && entity.StartAt.Date == DateTime.UtcNow.Date)
+        if (await SyncMandatoryAttendanceAsync(entity, previousClassId: null, ct))
         {
-            var studentIds = await _db.Classes
-                .AsNoTracking()
-                .Where(c => c.Id == entity.ClassId.Value && c.IsActive)
-                .SelectMany(c => c.Students.Where(u => u.IsActive).Select(u => u.Id))
-                .ToListAsync(ct);
-
-            if (studentIds.Count > 0)
-            {
-                var exists = await _db.Attendances
-                    .AsNoTracking()
-                    .Where(a => a.EventId == entity.Id)
-                    .Select(a => a.StudentId)
-                    .ToListAsync(ct);
-
-                var missing = studentIds.Except(exists).ToList();
-                if (missing.Count > 0)
-                {
-                    foreach (var sid in missing)
-                    {
-                        _db.Attendances.Add(new Attendance
-                        {
-                            EventId = entity.Id,
-                            StudentId = sid,
-                            Status = AttendanceStatus.Unknown,
-                            RecordedBy = null,
-                            RecordedAt = null,
-                            EventDateUtcSnapshot = entity.StartAt,
-                            ClassIdSnapshot = entity.ClassId
-                        });
-                    }
-                    await _db.SaveChangesAsync(ct);
-                }
-            }
+            await _db.SaveChangesAsync(ct);
         }
 
         var dto = new EventDetailDto
@@ -198,6 +231,7 @@ public sealed class EventController : ControllerBase
 
         if (e is null) return NotFound();
 
+        var previousClassId = e.ClassId;
         e.ClassId = input.ClassId;
         e.Type = input.Type;
         e.StartAt = input.StartTime;
@@ -234,7 +268,84 @@ public sealed class EventController : ControllerBase
         }
 
         await _db.SaveChangesAsync(ct);
+
+        if (await SyncMandatoryAttendanceAsync(e, previousClassId, ct))
+        {
+            await _db.SaveChangesAsync(ct);
+        }
         return NoContent();
+    }
+
+    private async Task<bool> SyncMandatoryAttendanceAsync(Event entity, int? previousClassId, CancellationToken ct)
+    {
+        var existing = await _db.Attendances
+            .Where(a => a.EventId == entity.Id)
+            .ToListAsync(ct);
+
+        if (!entity.IsMandatory || !entity.ClassId.HasValue)
+        {
+            if (existing.Count > 0)
+            {
+                _db.Attendances.RemoveRange(existing);
+                return true;
+            }
+
+            return false;
+        }
+
+        var changed = false;
+
+        if (previousClassId.HasValue && previousClassId.Value != entity.ClassId.Value)
+        {
+            if (existing.Count > 0)
+            {
+                _db.Attendances.RemoveRange(existing);
+                existing = new List<Attendance>();
+                changed = true;
+            }
+        }
+
+        foreach (var att in existing)
+        {
+            if (att.EventDateUtcSnapshot != entity.StartAt || att.ClassIdSnapshot != entity.ClassId)
+            {
+                att.EventDateUtcSnapshot = entity.StartAt;
+                att.ClassIdSnapshot = entity.ClassId;
+                changed = true;
+            }
+        }
+
+        var studentIds = await _db.Classes
+            .AsNoTracking()
+            .Where(c => c.Id == entity.ClassId.Value && c.IsActive)
+            .SelectMany(c => c.Students.Where(u => u.IsActive).Select(u => u.Id))
+            .ToListAsync(ct);
+
+        if (studentIds.Count == 0)
+            return changed;
+
+        var existingIds = existing.Select(a => a.StudentId).ToHashSet();
+
+        foreach (var sid in studentIds)
+        {
+            if (!existingIds.Contains(sid))
+            {
+                _db.Attendances.Add(new Attendance
+                {
+                    EventId = entity.Id,
+                    StudentId = sid,
+                    Status = AttendanceStatus.Unknown,
+                    Note = null,
+                    RecordedBy = null,
+                    RecordedAt = null,
+                    EventDateUtcSnapshot = entity.StartAt,
+                    ClassIdSnapshot = entity.ClassId
+                });
+                changed = true;
+            }
+        }
+
+        return changed;
     }
 
     // DELETE /api/Event/{id}

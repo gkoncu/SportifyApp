@@ -31,7 +31,15 @@ public sealed class AttendanceController : ControllerBase
         var ev = await _db.Events
             .AsNoTracking()
             .Where(e => e.Id == eventId && e.IsActive)
-            .Select(e => new { e.Id, e.ClassId, e.StartAt, CoachId = e.Class!.CoachId })
+            .Select(e => new
+            {
+                e.Id,
+                e.ClassId,
+                e.StartAt,
+                e.Title,
+                e.IsMandatory,
+                CoachId = e.Class != null ? e.Class.CoachId : null
+            })
             .FirstOrDefaultAsync(ct);
 
         if (ev is null) return NotFound();
@@ -44,7 +52,15 @@ public sealed class AttendanceController : ControllerBase
         }
 
         if (ev.ClassId is null)
-            return Ok(new EventAttendanceListDto { EventId = ev.Id, ClassId = null, Items = new() });
+            return Ok(new EventAttendanceListDto
+            {
+                EventId = ev.Id,
+                ClassId = null,
+                EventDateUtc = ev.StartAt,
+                EventTitle = ev.Title,
+                IsMandatory = ev.IsMandatory,
+                Items = new()
+            });
 
         var students = await _db.Classes
             .AsNoTracking()
@@ -71,6 +87,9 @@ public sealed class AttendanceController : ControllerBase
         {
             EventId = ev.Id,
             ClassId = ev.ClassId,
+            EventDateUtc = ev.StartAt,
+            EventTitle = ev.Title,
+            IsMandatory = ev.IsMandatory,
             Items = students
                 .Select(s => new EventAttendanceItemDto
                 {

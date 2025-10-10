@@ -82,3 +82,19 @@ public sealed class BulkGenerateResultDto
     public int CreatedCount { get; set; }
     public List<DateTime> Skipped { get; set; } = new();
 }
+
+public sealed class ClassScheduleItemDto
+{
+    public int EventId { get; set; }
+    public DateTime StartAtUtc { get; set; }
+    public DateTime? EndAtUtc { get; set; }
+    public string? Title { get; set; }
+    public bool IsMandatory { get; set; }
+    public int ExpectedStudentCount { get; set; }
+    public int AttendanceTotal { get; set; }
+    public int PresentCount { get; set; }
+    public int AbsentCount { get; set; }
+    public int ExcusedCount { get; set; }
+    public int LateCount { get; set; }
+    public int UnknownCount { get; set; }
+}

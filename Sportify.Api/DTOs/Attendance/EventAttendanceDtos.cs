@@ -6,6 +6,9 @@ public class EventAttendanceListDto
 {
     public int EventId { get; set; }
     public int? ClassId { get; set; }
+    public DateTime EventDateUtc { get; set; }
+    public string? EventTitle { get; set; }
+    public bool IsMandatory { get; set; }
     public List<EventAttendanceItemDto> Items { get; set; } = new();
 }
 

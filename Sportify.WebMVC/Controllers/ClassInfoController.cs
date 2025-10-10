@@ -15,6 +15,23 @@ public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassIn
     private const string ClassesPath = "/api/Class";
     private const string UsersByClassPath = "/api/Users/by-class";
     private const string AccountsPath = "/api/Accounts";
+    private const string EventSchedulePath = "/api/Event/class";
+
+    private sealed class ApiClassScheduleItemDto
+    {
+        public int EventId { get; set; }
+        public DateTime StartAtUtc { get; set; }
+        public DateTime? EndAtUtc { get; set; }
+        public string? Title { get; set; }
+        public bool IsMandatory { get; set; }
+        public int ExpectedStudentCount { get; set; }
+        public int AttendanceTotal { get; set; }
+        public int PresentCount { get; set; }
+        public int AbsentCount { get; set; }
+        public int ExcusedCount { get; set; }
+        public int LateCount { get; set; }
+        public int UnknownCount { get; set; }
+    }
 
     [HttpGet]
     public async Task<IActionResult> Details(int id, CancellationToken ct)
@@ -31,11 +48,34 @@ public sealed class ClassInfoController(IHttpClientFactory http, ILogger<ClassIn
             coach = await Api.GetFromJsonAsync<AccountDetailVm>($"{AccountsPath}/{cid}", ct);
         }
 
+        var scheduleFrom = DateTime.UtcNow.Date.AddDays(-7);
+        var scheduleTo = DateTime.UtcNow.Date.AddDays(21);
+        var scheduleQuery = $"{EventSchedulePath}/{id}/schedule?from={Uri.EscapeDataString(scheduleFrom.ToString("O"))}&to={Uri.EscapeDataString(scheduleTo.ToString("O"))}";
+        var scheduleItems = await Api.GetFromJsonAsync<List<ApiClassScheduleItemDto>>(scheduleQuery, ct) ?? new();
+
         var vm = new ClassDetailsVm
         {
             Class = cls,
             Students = students,
-            Coach = coach
+            Coach = coach,
+            Schedule = scheduleItems
+                .OrderBy(x => x.StartAtUtc)
+                .Select(x => new ClassScheduleItemVm
+                {
+                    EventId = x.EventId,
+                    StartAtUtc = x.StartAtUtc,
+                    EndAtUtc = x.EndAtUtc,
+                    Title = string.IsNullOrWhiteSpace(x.Title) ? "(Etkinlik)" : x.Title!,
+                    IsMandatory = x.IsMandatory,
+                    ExpectedStudentCount = x.ExpectedStudentCount,
+                    AttendanceTotal = x.AttendanceTotal,
+                    PresentCount = x.PresentCount,
+                    AbsentCount = x.AbsentCount,
+                    ExcusedCount = x.ExcusedCount,
+                    LateCount = x.LateCount,
+                    UnknownCount = x.UnknownCount
+                })
+                .ToList()
         };
         return View(vm);
     }
@@ -75,6 +115,7 @@ public sealed class ClassDetailsVm
     public List<StudentMiniVm> Students { get; set; } = new();
 
     public AccountDetailVm? Coach { get; set; }
+    public List<ClassScheduleItemVm> Schedule { get; set; } = new();
 }
 
 public sealed class StudentMiniVm
@@ -82,4 +123,23 @@ public sealed class StudentMiniVm
     public int Id { get; set; }
     public string DisplayName { get; set; } = "(Ad belirtilmemiş)";
     public string? Email { get; set; }
+}
+
+public sealed class ClassScheduleItemVm
+{
+    public int EventId { get; set; }
+    public DateTime StartAtUtc { get; set; }
+    public DateTime? EndAtUtc { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public bool IsMandatory { get; set; }
+    public int ExpectedStudentCount { get; set; }
+    public int AttendanceTotal { get; set; }
+    public int PresentCount { get; set; }
+    public int AbsentCount { get; set; }
+    public int ExcusedCount { get; set; }
+    public int LateCount { get; set; }
+    public int UnknownCount { get; set; }
+
+    public int RecordedCount => PresentCount + AbsentCount + ExcusedCount + LateCount;
+    public int PendingCount => Math.Max(0, ExpectedStudentCount - RecordedCount);
 }
