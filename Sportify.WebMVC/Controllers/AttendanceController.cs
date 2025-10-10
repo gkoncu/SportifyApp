@@ -55,7 +55,7 @@ public sealed class AttendanceController(IHttpClientFactory http, ILogger<Attend
         }
         catch (HttpRequestException ex)
         {
-            Logger.LogError(ex, "Yoklama programı alınamadı. classId={ClassId}", selectedClassId);
+            logger.LogError(ex, "Yoklama programı alınamadı. classId={ClassId}", selectedClassId);
             TempData["Error"] = "Yoklama programı yüklenemedi.";
         }
 
@@ -113,7 +113,7 @@ public sealed class AttendanceController(IHttpClientFactory http, ILogger<Attend
         }
         catch (HttpRequestException ex)
         {
-            Logger.LogError(ex, "Etkinlik yoklama detayları alınamadı. eventId={EventId}", id);
+            logger.LogError(ex, "Etkinlik yoklama detayları alınamadı. eventId={EventId}", id);
             TempData["Error"] = "Etkinlik yoklaması yüklenemedi.";
             return RedirectToAction(nameof(Index));
         }
@@ -182,7 +182,7 @@ public sealed class AttendanceController(IHttpClientFactory http, ILogger<Attend
         }
         catch (HttpRequestException ex)
         {
-            Logger.LogError(ex, "Etkinlik yoklaması güncellenemedi. eventId={EventId}", model.EventId);
+            logger.LogError(ex, "Etkinlik yoklaması güncellenemedi. eventId={EventId}", model.EventId);
             TempData["Error"] = "Yoklama kaydedilemedi.";
             return RedirectToAction(nameof(Event), new { id = model.EventId });
         }

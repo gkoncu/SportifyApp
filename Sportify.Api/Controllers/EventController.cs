@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Event;
-using Sportify.Application.Services.Attendance;
+using Sportify.Application.Services.Attendances;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Infrastructure.Security;

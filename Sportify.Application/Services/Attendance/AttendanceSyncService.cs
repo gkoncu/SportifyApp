@@ -3,7 +3,7 @@ using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
 
-namespace Sportify.Application.Services.Attendance;
+namespace Sportify.Application.Services.Attendances;
 
 public interface IAttendanceSyncService
 {

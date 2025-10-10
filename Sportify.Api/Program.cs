@@ -7,7 +7,7 @@ using Microsoft.OpenApi.Models;
 using Serilog;
 using Sportify.Api.Data;
 using Sportify.Api.Identity;
-using Sportify.Application.Services.Attendance;
+using Sportify.Application.Services.Attendances;
 using Sportify.Application.Services.Common;
 using Sportify.Infrastructure.Persistence;
 using System.Security.Claims;
