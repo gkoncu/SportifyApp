@@ -71,7 +71,7 @@
                                 <select class="form-select form-select-sm" name="Entries[@i].Status">
                                     @foreach (var option in statusOptions)
                                     {
-                                        <option value="@((byte)option.Status)" @(option.Status == Model.Entries[i].Status ? "selected" : null)>@option.Label</option>
+                                        <option value="@((byte)option.Status)" selected="@(option.Status == Model.Entries[i].Status)">@option.Label</option>
                                     }
                                 </select>
                             </td>
