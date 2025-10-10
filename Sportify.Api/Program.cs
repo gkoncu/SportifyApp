@@ -7,6 +7,7 @@ using Microsoft.OpenApi.Models;
 using Serilog;
 using Sportify.Api.Data;
 using Sportify.Api.Identity;
+using Sportify.Application.Services.Attendance;
 using Sportify.Application.Services.Common;
 using Sportify.Infrastructure.Persistence;
 using System.Security.Claims;
@@ -130,6 +131,7 @@ builder.Services.AddAuthentication(options =>
 
 // -------------------- Uygulama Servisleri --------------------
 builder.Services.AddScoped(typeof(ICrudService<>), typeof(CrudService<>));
+builder.Services.AddScoped<IAttendanceSyncService, AttendanceSyncService>();
 
 // CORS
 // builder.Services.AddCors(opt =>

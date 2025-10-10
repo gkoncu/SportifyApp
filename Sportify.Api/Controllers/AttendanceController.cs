@@ -138,6 +138,18 @@ public sealed class AttendanceController : ControllerBase
             .Where(a => a.EventId == eventId && studentIds.Contains(a.StudentId))
             .ToDictionaryAsync(a => a.StudentId, ct);
 
+        HashSet<int>? allowedStudents = null;
+        if (ev.ClassId.HasValue)
+        {
+            var list = await _db.Users
+                .AsNoTracking()
+                .Where(u => u.ClassId == ev.ClassId.Value && u.IsActive)
+                .Select(u => u.Id)
+                .ToListAsync(ct);
+
+            allowedStudents = list.ToHashSet();
+        }
+
         foreach (var it in input.Items)
         {
             if (existing.TryGetValue(it.StudentId, out var row))
@@ -149,6 +161,12 @@ public sealed class AttendanceController : ControllerBase
             }
             else
             {
+                if (ev.ClassId.HasValue)
+                {
+                    if (allowedStudents is null || !allowedStudents.Contains(it.StudentId))
+                        return BadRequest($"Öğrenci {it.StudentId} bu sınıfın aktif listesinde bulunmuyor.");
+                }
+
                 _db.Attendances.Add(new Domain.Entities.Attendance
                 {
                     EventId = eventId,

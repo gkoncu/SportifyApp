@@ -1,9 +1,17 @@
 @model Sportify.WebMVC.Models.Attendance.EventAttendanceVm
 @using Sportify.Shared.Constants
-@{
+@{ 
     ViewData["Title"] = "Etkinlik Yoklaması";
     var statuses = Enum.GetValues<AttendanceStatus>();
     string FormatDate(DateTime? dt) => dt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "-";
+    string TranslateStatus(AttendanceStatus status) => status switch
+    {
+        AttendanceStatus.Present => "Katıldı",
+        AttendanceStatus.Absent => "Devamsız",
+        AttendanceStatus.Excused => "Mazeretli",
+        AttendanceStatus.Late => "Geç",
+        _ => "Belirsiz"
+    };
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -57,7 +65,7 @@
                                 @foreach (var status in statuses)
                                 {
                                     var value = (int)status;
-                                    <option value="@value" @(item.Status == status ? "selected" : null)>@status.ToString()</option>
+                                    <option value="@value" @(item.Status == status ? "selected" : null)>@TranslateStatus(status)</option>
                                 }
                             </select>
                         </td>
