@@ -127,11 +127,11 @@ public sealed class AccountsController : ControllerBase
     [HttpPut("profile/{id:int}")]
     [Authorize]
     public async Task<IActionResult> UpdateProfile(
-    [FromBody] UpdateStudentRequest dto,
-    [FromRoute] int? id,
-    [FromServices] AutoMapper.IMapper mapper,
-    [FromServices] AppDbContext db,
-    CancellationToken ct)
+        [FromBody] UpdateStudentRequest dto,
+        [FromRoute] int? id,
+        [FromServices] AutoMapper.IMapper mapper,
+        [FromServices] AppDbContext db,
+        CancellationToken ct)
     {
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
@@ -151,8 +151,17 @@ public sealed class AccountsController : ControllerBase
                 return Forbid();
         }
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == targetId.Value, ct);
+        var user = await db.Users
+            .Include(u => u.Class)
+            .FirstOrDefaultAsync(u => u.Id == targetId.Value, ct);
         if (user is null) return NotFound();
+
+        if (User.IsCoach() && id.HasValue)
+        {
+            var me = User.GetUserId();
+            if (me is null || user.Class == null || user.Class.CoachId != me)
+                return Forbid();
+        }
 
         mapper.Map(dto, user);
 
