@@ -1,51 +1,113 @@
-﻿@model List<Sportify.WebMVC.Models.ClassViewModel>
-
+@model Sportify.WebMVC.Models.Attendance.AttendanceScheduleVm
+@using Sportify.Shared.Constants
 @{
-    ViewData["Title"] = "Yoklama – Sınıf Seç";
+    ViewData["Title"] = "Yoklama Programı";
+    string FormatDate(DateTime dt) => dt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+    string FormatDateOnly(DateTime dt) => dt.ToLocalTime().ToString("yyyy-MM-dd");
 }
 
-<h2>@ViewData["Title"]</h2>
+<h2 class="mb-4">@ViewData["Title"]</h2>
 
 @if (TempData["Success"] is string s)
 {
-     <div class="alert alert-success">@s</div>
+    <div class="alert alert-success">@s</div>
 }
 @if (TempData["Error"] is string e)
 {
-     <div class="alert alert-danger">@e</div>
+    <div class="alert alert-danger">@e</div>
 }
 
-@if (Model.Count == 0)
+@if (Model.Classes.Count == 0)
 {
     <div class="alert alert-info">Kayıtlı sınıf bulunamadı.</div>
 }
 else
 {
-    <div class="table-responsive">
-        <table class="table table-striped align-middle">
-            <thead>
-                <tr>
-                    <th>Adı</th>
-                    <th>Oluşturulma</th>
-                    <th class="text-end">İşlem</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var c in Model)
+    <form method="get" class="row g-3 align-items-end mb-3">
+        <div class="col-md-4">
+            <label class="form-label" for="classId">Sınıf</label>
+            <select class="form-select" id="classId" name="classId">
+                @foreach (var c in Model.Classes)
                 {
-                    <tr>
-                        <td>@c.Name</td>
-                        <td>@(c.CreatedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "-")</td>
-                        <td class="text-end">
-                            <a class="btn btn-sm btn-primary"
-                               asp-action="Today"
-                               asp-route-classId="@c.Id">
-                                Yoklamayı Aç
-                            </a>
-                        </td>
-                    </tr>
+                    <option value="@c.Id" @(c.Id == Model.SelectedClassId ? "selected" : null)>@c.Name</option>
                 }
-            </tbody>
-        </table>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="from">Başlangıç Tarihi</label>
+            <input class="form-control" type="date" id="from" name="from" value="@FormatDateOnly(Model.RangeStartUtc)" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="to">Bitiş Tarihi</label>
+            <input class="form-control" type="date" id="to" name="to" value="@FormatDateOnly(Model.RangeEndUtc)" />
+        </div>
+        <div class="col-md-2 text-md-end">
+            <button type="submit" class="btn btn-primary">Programı Getir</button>
+        </div>
+    </form>
+
+    <div class="d-flex justify-content-end gap-2 mb-3">
+        <a class="btn btn-outline-secondary"
+           asp-controller="Event" asp-action="Index" asp-route-classId="@Model.SelectedClassId">
+            Etkinlik Listesi
+        </a>
+        <a class="btn btn-success"
+           asp-controller="Event" asp-action="Create" asp-route-classId="@Model.SelectedClassId">
+            Yeni Etkinlik Oluştur
+        </a>
     </div>
+
+    if (Model.Events.Count == 0)
+    {
+        <div class="alert alert-info">Bu tarih aralığında planlanan etkinlik bulunmuyor.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Tarih</th>
+                        <th scope="col">Başlık</th>
+                        <th scope="col">Durum</th>
+                        <th scope="col">Katılım Özeti</th>
+                        <th scope="col" class="text-end">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ev in Model.Events)
+                    {
+                        <tr class="@(ev.IsMandatory ? "table-warning" : string.Empty)">
+                            <td>
+                                <div>@FormatDate(ev.StartAt)</div>
+                                @if (ev.EndAt.HasValue)
+                                {
+                                    <div class="text-muted small">@FormatDate(ev.EndAt.Value)</div>
+                                }
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@(string.IsNullOrWhiteSpace(ev.Title) ? "(Başlıksız Etkinlik)" : ev.Title)</div>
+                                <div class="small text-muted">@(ev.IsMandatory ? "Zorunlu" : "Opsiyonel")</div>
+                            </td>
+                            <td>
+                                <div class="small">Toplam: @ev.Summary.Total</div>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <span class="badge bg-success">Katıldı: @ev.Summary.Present</span>
+                                    <span class="badge bg-danger">Devamsız: @ev.Summary.Absent</span>
+                                    <span class="badge bg-warning text-dark">Geç: @ev.Summary.Late</span>
+                                    <span class="badge bg-info text-dark">Mazeretli: @ev.Summary.Excused</span>
+                                    <span class="badge bg-secondary">Belirsiz: @ev.Summary.Unknown</span>
+                                </div>
+                            </td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-primary" asp-action="Event" asp-route-id="@ev.EventId">Yoklamayı Düzenle</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 }

@@ -1,40 +1,115 @@
-﻿@model IEnumerable<Sportify.WebMVC.Models.Event.EventViewModel>
-
+@model Sportify.WebMVC.Models.Event.EventListPageVm
+@using Sportify.Shared.Constants
 @{
     ViewData["Title"] = "Etkinlikler";
+    string FormatDateTime(DateTime dt) => dt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+    string FormatDate(DateTime dt) => dt.ToLocalTime().ToString("yyyy-MM-dd");
+    string TranslateType(EventType type) => type switch
+    {
+        EventType.Match => "Maç",
+        EventType.Training => "Antrenman",
+        EventType.Camp => "Kamp",
+        _ => type.ToString()
+    };
 }
 
-<h2>@ViewData["Title"]</h2>
+<h2 class="mb-4">@ViewData["Title"]</h2>
 
-<p>
-    <a asp-action="Create" class="btn btn-success">Yeni Etkinlik Ekle</a>
-</p>
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
 
-<table class="table table-striped">
-    <thead>
-        <tr>
-            <th>Başlık</th>
-            <th>Tarih</th>
-            <th>Takım</th>
-            <th>Açıklama</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model)
-        {
-            <tr>
-                <td>@item.Title</td>
-                <td>@item.EventDate.ToString("dd.MM.yyyy")</td>
-                <td>@item.Team</td>
-                <td>@item.Description</td>
-                <td>
-                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-primary">Düzenle</a>
-                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-danger"
-                       onclick="return confirm('Silmek istediğinize emin misiniz?');">Sil</a>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+<form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-md-4">
+        <label class="form-label" for="classId">Sınıf</label>
+        <select class="form-select" id="classId" name="classId">
+            <option value="">Tümü</option>
+            @foreach (var cls in Model.Classes.OrderBy(c => c.Name))
+            {
+                <option value="@cls.Id" @(Model.SelectedClassId == cls.Id ? "selected" : null)>@cls.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="from">Başlangıç</label>
+        <input class="form-control" type="date" id="from" name="from" value="@FormatDate(Model.RangeStartUtc)" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="to">Bitiş</label>
+        <input class="form-control" type="date" id="to" name="to" value="@FormatDate(Model.RangeEndUtc)" />
+    </div>
+    <div class="col-md-2 text-md-end">
+        <button type="submit" class="btn btn-primary w-100">Filtrele</button>
+    </div>
+</form>
 
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <strong>@Model.Events.Count</strong> etkinlik bulundu.
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Create" asp-route-classId="@Model.SelectedClassId" class="btn btn-success">Yeni Etkinlik Oluştur</a>
+        <a asp-controller="Attendance" asp-action="Index" asp-route-classId="@Model.SelectedClassId" class="btn btn-outline-secondary">Yoklama Programı</a>
+    </div>
+</div>
+
+@if (Model.Events.Count == 0)
+{
+    <div class="alert alert-info">Seçili kriterlere göre etkinlik bulunamadı.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Tarih</th>
+                    <th scope="col">Sınıf</th>
+                    <th scope="col">Başlık</th>
+                    <th scope="col">Tür</th>
+                    <th scope="col">Durum</th>
+                    <th scope="col">Açıklama</th>
+                    <th scope="col" class="text-end">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ev in Model.Events)
+                {
+                    <tr class="@(ev.IsMandatory ? "table-warning" : string.Empty)">
+                        <td>
+                            <div>@FormatDateTime(ev.StartAt)</div>
+                            @if (ev.EndAt.HasValue)
+                            {
+                                <div class="text-muted small">@FormatDateTime(ev.EndAt.Value)</div>
+                            }
+                        </td>
+                        <td>@(string.IsNullOrWhiteSpace(ev.ClassName) ? "-" : ev.ClassName)</td>
+                        <td>@(string.IsNullOrWhiteSpace(ev.Title) ? "(Başlıksız)" : ev.Title)</td>
+                        <td>@TranslateType(ev.Type)</td>
+                        <td>
+                            <span class="badge @(ev.IsMandatory ? "bg-danger" : "bg-success")">@(ev.IsMandatory ? "Zorunlu" : "Opsiyonel")</span>
+                        </td>
+                        <td class="text-muted">@ev.Description</td>
+                        <td class="text-end">
+                            <div class="btn-group" role="group">
+                                <a class="btn btn-sm btn-outline-primary" asp-controller="Attendance" asp-action="Event" asp-route-id="@ev.Id">Yoklama</a>
+                                <a class="btn btn-sm btn-primary" asp-action="Edit" asp-route-id="@ev.Id">Düzenle</a>
+                                <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Bu etkinliği silmek istediğinize emin misiniz?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@ev.Id" />
+                                    <input type="hidden" name="classId" value="@Model.SelectedClassId" />
+                                    <button type="submit" class="btn btn-sm btn-danger">Sil</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

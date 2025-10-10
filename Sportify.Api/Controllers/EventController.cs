@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using System.Linq;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Event;
+using Sportify.Application.Services.Attendance;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Infrastructure.Security;
@@ -15,10 +17,12 @@ namespace Sportify.Api.Controllers;
 public sealed class EventController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly IAttendanceSyncService _attendanceSyncService;
 
-    public EventController(AppDbContext db)
+    public EventController(AppDbContext db, IAttendanceSyncService attendanceSyncService)
     {
         _db = db;
+        _attendanceSyncService = attendanceSyncService;
     }
 
     // GET /api/Event?classId=&from=&to=&type=
@@ -43,11 +47,13 @@ public sealed class EventController : ControllerBase
             {
                 Id = e.Id,
                 ClassId = e.ClassId,
+                ClassName = e.Class != null ? e.Class.Name : null,
                 Type = e.Type,
                 StartTime = e.StartAt,
                 EndTime = e.EndAt,
                 IsMandatory = e.IsMandatory,
-                Title = e.Title
+                Title = e.Title,
+                Description = e.Description
             })
             .ToListAsync(ct);
 
@@ -61,6 +67,7 @@ public sealed class EventController : ControllerBase
         var e = await _db.Events
             .AsNoTracking()
             .Include(x => x.MatchDetail)
+            .Include(x => x.Class)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
         if (e is null) return NotFound();
@@ -69,6 +76,7 @@ public sealed class EventController : ControllerBase
         {
             Id = e.Id,
             ClassId = e.ClassId,
+            ClassName = e.Class?.Name,
             Type = e.Type,
             StartTime = e.StartAt,
             EndTime = e.EndAt,
@@ -97,6 +105,20 @@ public sealed class EventController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
+        (int Id, Guid? CoachId, string Name)? classInfo = null;
+        if (input.ClassId.HasValue)
+        {
+            classInfo = await GetActiveClassInfoAsync(input.ClassId.Value, ct);
+            if (classInfo is null) return NotFound("Sınıf bulunamadı.");
+
+            if (User.IsCoach())
+            {
+                var me = User.GetUserId();
+                if (me is null || classInfo.Value.CoachId != me)
+                    return Forbid();
+            }
+        }
+
         var entity = new Event
         {
             ClassId = input.ClassId,
@@ -122,47 +144,16 @@ public sealed class EventController : ControllerBase
         _db.Events.Add(entity);
         await _db.SaveChangesAsync(ct);
 
-        if (entity.IsMandatory && entity.ClassId.HasValue && entity.StartAt.Date == DateTime.UtcNow.Date)
+        if (entity.IsMandatory && entity.ClassId.HasValue)
         {
-            var studentIds = await _db.Classes
-                .AsNoTracking()
-                .Where(c => c.Id == entity.ClassId.Value && c.IsActive)
-                .SelectMany(c => c.Students.Where(u => u.IsActive).Select(u => u.Id))
-                .ToListAsync(ct);
-
-            if (studentIds.Count > 0)
-            {
-                var exists = await _db.Attendances
-                    .AsNoTracking()
-                    .Where(a => a.EventId == entity.Id)
-                    .Select(a => a.StudentId)
-                    .ToListAsync(ct);
-
-                var missing = studentIds.Except(exists).ToList();
-                if (missing.Count > 0)
-                {
-                    foreach (var sid in missing)
-                    {
-                        _db.Attendances.Add(new Attendance
-                        {
-                            EventId = entity.Id,
-                            StudentId = sid,
-                            Status = AttendanceStatus.Unknown,
-                            RecordedBy = null,
-                            RecordedAt = null,
-                            EventDateUtcSnapshot = entity.StartAt,
-                            ClassIdSnapshot = entity.ClassId
-                        });
-                    }
-                    await _db.SaveChangesAsync(ct);
-                }
-            }
+            await _attendanceSyncService.EnsureMandatoryAttendanceAsync(entity.Id, entity.ClassId.Value, entity.StartAt, ct);
         }
 
         var dto = new EventDetailDto
         {
             Id = entity.Id,
             ClassId = entity.ClassId,
+            ClassName = classInfo?.Name,
             Type = entity.Type,
             StartTime = entity.StartAt,
             EndTime = entity.EndAt,
@@ -194,9 +185,31 @@ public sealed class EventController : ControllerBase
 
         var e = await _db.Events
             .Include(x => x.MatchDetail)
+            .Include(x => x.Class)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
         if (e is null) return NotFound();
+
+        (int Id, Guid? CoachId, string Name)? classInfo = null;
+        if (input.ClassId.HasValue)
+        {
+            classInfo = await GetActiveClassInfoAsync(input.ClassId.Value, ct);
+            if (classInfo is null) return NotFound("Sınıf bulunamadı.");
+        }
+
+        if (User.IsCoach())
+        {
+            var me = User.GetUserId();
+            if (me is null)
+                return Forbid();
+
+            var currentCoach = e.Class?.CoachId;
+            if (currentCoach.HasValue && currentCoach.Value != me)
+                return Forbid();
+
+            if (classInfo.HasValue && classInfo.Value.CoachId != me)
+                return Forbid();
+        }
 
         e.ClassId = input.ClassId;
         e.Type = input.Type;
@@ -234,6 +247,12 @@ public sealed class EventController : ControllerBase
         }
 
         await _db.SaveChangesAsync(ct);
+
+        if (e.IsMandatory && e.ClassId.HasValue)
+        {
+            await _attendanceSyncService.EnsureMandatoryAttendanceAsync(e.Id, e.ClassId.Value, e.StartAt, ct);
+        }
+
         return NoContent();
     }
 
@@ -242,11 +261,145 @@ public sealed class EventController : ControllerBase
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var e = await _db.Events.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var e = await _db.Events
+            .Include(x => x.Attendances)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (e is null) return NotFound();
+
+        if (e.Attendances is { Count: > 0 })
+        {
+            _db.Attendances.RemoveRange(e.Attendances);
+        }
 
         _db.Events.Remove(e);
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    // POST /api/Event/bulk-generate
+    [HttpPost("bulk-generate")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<ActionResult<BulkGenerateResultDto>> BulkGenerate([FromBody] BulkGenerateRequest request, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+
+        var classInfo = await GetActiveClassInfoAsync(request.ClassId, ct);
+        if (classInfo is null)
+            return NotFound("Sınıf bulunamadı.");
+
+        if (User.IsCoach())
+        {
+            var me = User.GetUserId();
+            if (me is null || classInfo.Value.CoachId != me)
+                return Forbid();
+        }
+
+        var skipDates = request.SkipDates is null
+            ? new HashSet<DateOnly>()
+            : request.SkipDates.Where(d => d >= request.StartDate && d <= request.EndDate).ToHashSet();
+
+        var daySet = request.DaysOfWeek.Distinct().ToHashSet();
+
+        var candidates = new List<(DateOnly Date, DateTime Start)>();
+        for (var date = request.StartDate; date <= request.EndDate; date = date.AddDays(1))
+        {
+            if (!daySet.Contains(date.DayOfWeek))
+                continue;
+            if (skipDates.Contains(date))
+                continue;
+
+            var start = date.ToDateTime(request.TimeOfDay);
+            candidates.Add((date, start));
+        }
+
+        if (candidates.Count == 0)
+        {
+            return Ok(new BulkGenerateResultDto());
+        }
+
+        var startTimes = candidates.Select(c => c.Start).ToList();
+
+        var existing = await _db.Events
+            .AsNoTracking()
+            .Where(e => e.ClassId == request.ClassId && e.IsActive && startTimes.Contains(e.StartAt))
+            .Select(e => e.StartAt)
+            .ToListAsync(ct);
+
+        var existingSet = existing.ToHashSet();
+
+        var eventsToAdd = new List<Event>();
+        var skipped = new List<DateTime>();
+
+        foreach (var (date, start) in candidates)
+        {
+            if (existingSet.Contains(start))
+            {
+                skipped.Add(start);
+                continue;
+            }
+
+            var end = request.DurationMinutes.HasValue
+                ? start.AddMinutes(request.DurationMinutes.Value)
+                : (DateTime?)null;
+
+            eventsToAdd.Add(new Event
+            {
+                ClassId = request.ClassId,
+                Type = EventType.Training,
+                StartAt = start,
+                EndAt = end,
+                IsMandatory = request.IsMandatory,
+                Title = BuildTitleFromPattern(request.TitlePattern, date),
+                CreatedBy = User.GetUserId() ?? Guid.Empty,
+                CreatedAt = DateTime.UtcNow,
+                IsActive = true
+            });
+        }
+
+        if (eventsToAdd.Count == 0)
+        {
+            return Ok(new BulkGenerateResultDto
+            {
+                CreatedCount = 0,
+                Skipped = skipped
+            });
+        }
+
+        await _db.Events.AddRangeAsync(eventsToAdd, ct);
+        await _db.SaveChangesAsync(ct);
+
+        if (request.IsMandatory)
+        {
+            foreach (var ev in eventsToAdd)
+            {
+                await _attendanceSyncService.EnsureMandatoryAttendanceAsync(ev.Id, request.ClassId, ev.StartAt, ct);
+            }
+        }
+
+        return Ok(new BulkGenerateResultDto
+        {
+            CreatedCount = eventsToAdd.Count,
+            Skipped = skipped
+        });
+    }
+
+    private async Task<(int Id, Guid? CoachId, string Name)?> GetActiveClassInfoAsync(int classId, CancellationToken ct)
+    {
+        var cls = await _db.Classes
+            .AsNoTracking()
+            .Where(c => c.Id == classId && c.IsActive)
+            .Select(c => new { c.Id, c.CoachId, c.Name })
+            .FirstOrDefaultAsync(ct);
+
+        return cls is null ? null : (cls.Id, cls.CoachId, cls.Name);
+    }
+
+    private static string? BuildTitleFromPattern(string? pattern, DateOnly date)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+            return null;
+
+        return pattern.Replace("{date}", date.ToString("dd.MM.yyyy"));
     }
 }

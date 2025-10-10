@@ -12,12 +12,14 @@ public sealed class EventProfile : Profile
         // Entity -> DTO
         CreateMap<Event, EventListDto>()
             .ForMember(d => d.StartTime, opt => opt.MapFrom(s => s.StartAt))
-            .ForMember(d => d.EndTime, opt => opt.MapFrom(s => s.EndAt));
+            .ForMember(d => d.EndTime, opt => opt.MapFrom(s => s.EndAt))
+            .ForMember(d => d.ClassName, opt => opt.MapFrom(s => s.Class != null ? s.Class.Name : null));
 
         CreateMap<Event, EventDetailDto>()
             .ForMember(d => d.StartTime, opt => opt.MapFrom(s => s.StartAt))
             .ForMember(d => d.EndTime, opt => opt.MapFrom(s => s.EndAt))
-            .ForMember(d => d.MatchDetail, opt => opt.MapFrom(s => s.MatchDetail));
+            .ForMember(d => d.MatchDetail, opt => opt.MapFrom(s => s.MatchDetail))
+            .ForMember(d => d.ClassName, opt => opt.MapFrom(s => s.Class != null ? s.Class.Name : null));
 
         CreateMap<EventMatchDetail, MatchDetailDto>().ReverseMap();
 

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.User;
 using Sportify.Domain.Entities;
+using Sportify.Application.Services.Attendance;
 using Sportify.Infrastructure.Auth;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Infrastructure.Security;
@@ -16,7 +17,7 @@ namespace Sportify.Api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize(Policy = Policies.AdminOrCoach)]
-    public class UserController(AppDbContext _dbContext, IMapper _mapper) : ControllerBase
+    public class UserController(AppDbContext _dbContext, IMapper _mapper, IAttendanceSyncService attendanceSyncService) : ControllerBase
     {
         [HttpGet("profile")]
         public IActionResult GetProfile()
@@ -139,16 +140,59 @@ namespace Sportify.Api.Controllers
 
         [HttpPut("{id}/assign-class/{classId}")]
         [Authorize]
-        public async Task<IActionResult> AssignClassToStudent(int id, int classId)
+        public async Task<IActionResult> AssignClassToStudent(int id, int classId, CancellationToken ct)
         {
             var student = await _dbContext.Users
-                .FirstOrDefaultAsync(u => u.Id == id && u.Role == RoleNames.Student);
+                .FirstOrDefaultAsync(u => u.Id == id && u.Role == RoleNames.Student, ct);
 
             if (student is null)
                 return NotFound("Öğrenci bulunamadı.");
 
+            var previousClassId = student.ClassId;
+
+            var targetClass = await _dbContext.Classes
+                .AsNoTracking()
+                .Where(c => c.Id == classId && c.IsActive)
+                .Select(c => new { c.Id, c.CoachId })
+                .FirstOrDefaultAsync(ct);
+
+            if (targetClass is null)
+                return NotFound("Sınıf bulunamadı.");
+
+            if (User.IsCoach())
+            {
+                var me = User.GetUserId();
+                if (me is null)
+                    return Forbid();
+
+                if (targetClass.CoachId != me)
+                    return Forbid();
+
+                if (previousClassId.HasValue)
+                {
+                    var previousCoach = await _dbContext.Classes
+                        .AsNoTracking()
+                        .Where(c => c.Id == previousClassId.Value)
+                        .Select(c => c.CoachId)
+                        .FirstOrDefaultAsync(ct);
+
+                    if (previousCoach.HasValue && previousCoach.Value != me)
+                        return Forbid();
+                }
+            }
+
             student.ClassId = classId;
-            await _dbContext.SaveChangesAsync();
+            await _dbContext.SaveChangesAsync(ct);
+
+            if (previousClassId.HasValue && previousClassId.Value != classId)
+            {
+                await attendanceSyncService.RemoveStudentFutureAttendanceAsync(student.Id, previousClassId.Value, ct);
+            }
+
+            if (student.IsActive)
+            {
+                await attendanceSyncService.EnsureStudentFutureAttendanceAsync(student.Id, classId, ct);
+            }
 
             return Ok(new
             {

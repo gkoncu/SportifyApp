@@ -1,4 +1,4 @@
-﻿@model Sportify.WebMVC.Controllers.ClassDetailsVm
+@model Sportify.WebMVC.Controllers.ClassDetailsVm
 @{
     ViewData["Title"] = "Sınıf Detayı";
 }
@@ -48,8 +48,12 @@
 
 <div class="d-flex gap-2 mb-3">
     <a class="btn btn-outline-primary"
-       asp-controller="Attendance" asp-action="Today" asp-route-classId="@Model.Class.Id">
+       asp-controller="Attendance" asp-action="Index" asp-route-classId="@Model.Class.Id">
         Yoklamaya Git
+    </a>
+    <a class="btn btn-outline-secondary"
+       asp-controller="Event" asp-action="Index" asp-route-classId="@Model.Class.Id">
+        Etkinlikleri Gör
     </a>
     <a class="btn btn-outline-secondary"
        asp-controller="Payment" asp-action="Index" asp-route-classId="@Model.Class.Id">

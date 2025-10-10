@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using System.Linq;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,12 +15,10 @@ namespace Sportify.Api.Controllers;
 public sealed class AttendanceController : ControllerBase
 {
     private readonly AppDbContext _db;
-    private readonly IMapper _mapper;
 
-    public AttendanceController(AppDbContext db, IMapper mapper)
+    public AttendanceController(AppDbContext db)
     {
         _db = db;
-        _mapper = mapper;
     }
 
     // GET /api/Attendance/event/{eventId}
@@ -31,7 +29,16 @@ public sealed class AttendanceController : ControllerBase
         var ev = await _db.Events
             .AsNoTracking()
             .Where(e => e.Id == eventId && e.IsActive)
-            .Select(e => new { e.Id, e.ClassId, e.StartAt, CoachId = e.Class!.CoachId })
+            .Select(e => new
+            {
+                e.Id,
+                e.ClassId,
+                e.StartAt,
+                e.EndAt,
+                e.IsMandatory,
+                e.Title,
+                CoachId = e.Class!.CoachId
+            })
             .FirstOrDefaultAsync(ct);
 
         if (ev is null) return NotFound();
@@ -44,7 +51,16 @@ public sealed class AttendanceController : ControllerBase
         }
 
         if (ev.ClassId is null)
-            return Ok(new EventAttendanceListDto { EventId = ev.Id, ClassId = null, Items = new() });
+            return Ok(new EventAttendanceListDto
+            {
+                EventId = ev.Id,
+                ClassId = null,
+                StartAt = ev.StartAt,
+                EndAt = ev.EndAt,
+                Title = ev.Title,
+                IsMandatory = ev.IsMandatory,
+                Items = new()
+            });
 
         var students = await _db.Classes
             .AsNoTracking()
@@ -71,6 +87,10 @@ public sealed class AttendanceController : ControllerBase
         {
             EventId = ev.Id,
             ClassId = ev.ClassId,
+            StartAt = ev.StartAt,
+            EndAt = ev.EndAt,
+            Title = ev.Title,
+            IsMandatory = ev.IsMandatory,
             Items = students
                 .Select(s => new EventAttendanceItemDto
                 {
@@ -118,23 +138,43 @@ public sealed class AttendanceController : ControllerBase
             .Where(a => a.EventId == eventId && studentIds.Contains(a.StudentId))
             .ToDictionaryAsync(a => a.StudentId, ct);
 
+        HashSet<int>? allowedStudents = null;
+        if (ev.ClassId.HasValue)
+        {
+            var list = await _db.Users
+                .AsNoTracking()
+                .Where(u => u.ClassId == ev.ClassId.Value && u.IsActive)
+                .Select(u => u.Id)
+                .ToListAsync(ct);
+
+            allowedStudents = list.ToHashSet();
+        }
+
         foreach (var it in input.Items)
         {
+            var sanitizedNote = string.IsNullOrWhiteSpace(it.Note) ? null : it.Note.Trim();
+
             if (existing.TryGetValue(it.StudentId, out var row))
             {
                 row.Status = it.Status;
-                row.Note = it.Note;
+                row.Note = sanitizedNote;
                 row.RecordedBy = userId;
                 row.RecordedAt = now;
             }
             else
             {
+                if (ev.ClassId.HasValue)
+                {
+                    if (allowedStudents is null || !allowedStudents.Contains(it.StudentId))
+                        return BadRequest($"Öğrenci {it.StudentId} bu sınıfın aktif listesinde bulunmuyor.");
+                }
+
                 _db.Attendances.Add(new Domain.Entities.Attendance
                 {
                     EventId = eventId,
                     StudentId = it.StudentId,
                     Status = it.Status,
-                    Note = it.Note,
+                    Note = sanitizedNote,
                     RecordedBy = userId,
                     RecordedAt = now,
                     EventDateUtcSnapshot = ev.StartAt,
@@ -179,70 +219,122 @@ public sealed class AttendanceController : ControllerBase
             Items = list
         });
     }
-
-    // GET /api/Attendance/students/{classId}
-    [HttpGet("students/{classId:int}")]
+    // GET /api/Attendance/class/{classId}/schedule
+    [HttpGet("class/{classId:int}/schedule")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<ActionResult<IEnumerable<object>>> GetStudentsByClassForToday(int classId, CancellationToken ct)
+    public async Task<ActionResult<ClassAttendanceScheduleDto>> GetSchedule(int classId, DateTime? from, DateTime? to, CancellationToken ct)
     {
-        var list = await _db.Users
+        var cls = await _db.Classes
+            .AsNoTracking()
+            .Where(c => c.Id == classId && c.IsActive)
+            .Select(c => new { c.Id, c.CoachId })
+            .FirstOrDefaultAsync(ct);
+
+        if (cls is null) return NotFound();
+
+        if (User.IsCoach())
+        {
+            var uid = User.GetUserId();
+            if (uid == null || cls.CoachId == null || cls.CoachId.Value != uid.Value)
+                return Forbid();
+        }
+
+        var rangeStart = (from ?? DateTime.UtcNow.Date).Date;
+        var rangeEnd = (to ?? rangeStart.AddDays(14)).Date;
+        if (rangeEnd < rangeStart)
+            return BadRequest("Tarih aralığı geçersiz.");
+
+        var rangeEndExclusive = rangeEnd.AddDays(1);
+
+        var studentCount = await _db.Users
             .AsNoTracking()
             .Where(u => u.ClassId == classId && u.IsActive)
-            .OrderBy(u => u.FullName)
-            .Select(u => new
+            .CountAsync(ct);
+
+        var events = await _db.Events
+            .AsNoTracking()
+            .Where(e => e.ClassId == classId && e.IsActive && e.StartAt >= rangeStart && e.StartAt < rangeEndExclusive)
+            .Select(e => new
             {
-                Id = u.Id,
-                DisplayName = string.IsNullOrWhiteSpace(u.FullName) ? u.Email : u.FullName,
-                ClassId = u.ClassId
+                e.Id,
+                e.StartAt,
+                e.EndAt,
+                e.IsMandatory,
+                e.Title
+            })
+            .OrderBy(e => e.StartAt)
+            .ToListAsync(ct);
+
+        var dto = new ClassAttendanceScheduleDto
+        {
+            ClassId = classId,
+            RangeStartUtc = rangeStart,
+            RangeEndUtc = rangeEnd
+        };
+
+        if (events.Count == 0)
+            return Ok(dto);
+
+        var eventIds = events.Select(e => e.Id).ToList();
+
+        var statusGroups = await _db.Attendances
+            .AsNoTracking()
+            .Where(a => a.EventId.HasValue && eventIds.Contains(a.EventId.Value))
+            .GroupBy(a => new { a.EventId, a.Status })
+            .Select(g => new
+            {
+                EventId = g.Key.EventId!.Value,
+                Status = g.Key.Status,
+                Count = g.Count()
             })
             .ToListAsync(ct);
 
-        return Ok(list);
-    }
+        var statusLookup = statusGroups
+            .GroupBy(x => x.EventId)
+            .ToDictionary(g => g.Key, g => g.ToDictionary(x => x.Status, x => x.Count));
 
-    // POST /api/Attendance/mark
-    public sealed class AttendanceMarkDto
-    {
-        public int ClassId { get; set; }
-        public DateTime? DateUtc { get; set; }
-        public List<int> PresentIds { get; set; } = new();
-    }
-
-    [HttpPost("mark")]
-    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> MarkToday([FromBody] AttendanceMarkDto input, CancellationToken ct)
-    {
-        if (input.ClassId <= 0) return BadRequest("classId geçersiz.");
-
-        var date = (input.DateUtc ?? DateTime.UtcNow.Date).Date;
-
-        var now = DateTime.UtcNow;
-        var uid = User.GetUserId();
-
-        var existing = await _db.Attendances
-            .Where(a => a.ClassIdSnapshot == input.ClassId && a.EventDateUtcSnapshot == date && a.Status == AttendanceStatus.Present)
-            .ToListAsync(ct);
-
-        var existingSet = existing.Select(a => a.StudentId).ToHashSet();
-
-        var toAdd = input.PresentIds.Where(id => !existingSet.Contains(id)).ToList();
-        foreach (var sid in toAdd)
+        foreach (var ev in events)
         {
-            _db.Attendances.Add(new Domain.Entities.Attendance
+            statusLookup.TryGetValue(ev.Id, out var statsForEvent);
+
+            var summary = new AttendanceSummaryDto
             {
-                StudentId = sid,
-                EventId = null,
-                Status = AttendanceStatus.Present,
-                Note = null,
-                RecordedBy = uid,
-                RecordedAt = now,
-                EventDateUtcSnapshot = date,
-                ClassIdSnapshot = input.ClassId
+                Present = statsForEvent?.TryGetValue(AttendanceStatus.Present, out var present) == true ? present : 0,
+                Absent = statsForEvent?.TryGetValue(AttendanceStatus.Absent, out var absent) == true ? absent : 0,
+                Excused = statsForEvent?.TryGetValue(AttendanceStatus.Excused, out var excused) == true ? excused : 0,
+                Late = statsForEvent?.TryGetValue(AttendanceStatus.Late, out var late) == true ? late : 0,
+                Unknown = statsForEvent?.TryGetValue(AttendanceStatus.Unknown, out var unknown) == true ? unknown : 0
+            };
+
+            var recorded = summary.Present + summary.Absent + summary.Excused + summary.Late + summary.Unknown;
+
+            if (ev.IsMandatory)
+            {
+                if (recorded < studentCount)
+                {
+                    summary.Unknown += studentCount - recorded;
+                    recorded = studentCount;
+                }
+
+                summary.Total = studentCount;
+            }
+            else
+            {
+                summary.Total = recorded;
+            }
+
+            dto.Events.Add(new ClassAttendanceScheduleItemDto
+            {
+                EventId = ev.Id,
+                StartAt = ev.StartAt,
+                EndAt = ev.EndAt,
+                IsMandatory = ev.IsMandatory,
+                Title = ev.Title,
+                Summary = summary
             });
         }
 
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
+        return Ok(dto);
     }
 
 }

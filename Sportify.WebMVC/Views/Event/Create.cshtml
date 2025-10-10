@@ -1,58 +1,81 @@
-﻿@model Sportify.WebMVC.Models.Event.EventCreateVm
+@model Sportify.WebMVC.Models.Event.EventFormVm
+@using Sportify.Shared.Constants
 @{
     ViewData["Title"] = "Yeni Etkinlik Oluştur";
 }
 
-<h2>@ViewData["Title"]</h2>
+<h2 class="mb-3">@ViewData["Title"]</h2>
 
-<form asp-action="Create" method="post">
+<form asp-action="Create" method="post" class="card shadow-sm">
     @Html.AntiForgeryToken()
-    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="card-body">
+        <div asp-validation-summary="All" class="text-danger mb-3"></div>
 
-    <div class="mb-3">
-        <label asp-for="Title" class="form-label"></label>
-        <input asp-for="Title" class="form-control" />
-        <span asp-validation-for="Title" class="text-danger"></span>
-    </div>
-
-    <div class="mb-3">
-        <label asp-for="SelectedClassId" class="form-label">Sınıf</label>
-        <select asp-for="SelectedClassId" asp-items="Model.ClassOptions" class="form-select"></select>
-        <span asp-validation-for="SelectedClassId" class="text-danger"></span>
-    </div>
-
-    <div class="form-check mb-3">
-        <input asp-for="IsMandatory" class="form-check-input" />
-        <label asp-for="IsMandatory" class="form-check-label"></label>
-    </div>
-
-    <div class="row g-3">
-        <div class="col-md-4">
-            <label asp-for="EventDate" class="form-label"></label>
-            <input asp-for="EventDate" class="form-control" />
-            <span asp-validation-for="EventDate" class="text-danger"></span>
+        <div class="mb-3">
+            <label asp-for="Title" class="form-label"></label>
+            <input asp-for="Title" class="form-control" />
+            <span asp-validation-for="Title" class="text-danger"></span>
         </div>
-        <div class="col-md-4">
-            <label asp-for="StartTimeOfDay" class="form-label"></label>
-            <input asp-for="StartTimeOfDay" class="form-control" />
-            <span asp-validation-for="StartTimeOfDay" class="text-danger"></span>
+
+        <div class="mb-3">
+            <label asp-for="ClassId" class="form-label"></label>
+            <select asp-for="ClassId" asp-items="Model.ClassOptions" class="form-select">
+                <option value="">(Sınıf seçin)</option>
+            </select>
+            <span asp-validation-for="ClassId" class="text-danger"></span>
         </div>
-        <div class="col-md-4">
-            <label asp-for="EndTimeOfDay" class="form-label"></label>
-            <input asp-for="EndTimeOfDay" class="form-control" />
-            <span asp-validation-for="EndTimeOfDay" class="text-danger"></span>
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="EventDate" class="form-label"></label>
+                <input asp-for="EventDate" class="form-control" />
+                <span asp-validation-for="EventDate" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="StartTimeOfDay" class="form-label"></label>
+                <input asp-for="StartTimeOfDay" class="form-control" />
+                <span asp-validation-for="StartTimeOfDay" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="EndTimeOfDay" class="form-label"></label>
+                <input asp-for="EndTimeOfDay" class="form-control" />
+                <span asp-validation-for="EndTimeOfDay" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="row g-3 mt-1">
+            <div class="col-md-6">
+                <label asp-for="Type" class="form-label"></label>
+                <select asp-for="Type" class="form-select">
+                    @foreach (var value in Enum.GetValues<EventType>())
+                    {
+                        <option value="@((int)value)">@value</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+                <div class="form-check">
+                    <input asp-for="IsMandatory" class="form-check-input" />
+                    <label asp-for="IsMandatory" class="form-check-label"></label>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-3 mt-3">
+            <label asp-for="Description" class="form-label"></label>
+            <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="Description" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Notes" class="form-label"></label>
+            <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+            <span asp-validation-for="Notes" class="text-danger"></span>
         </div>
     </div>
-
-    <div class="mb-3 mt-3">
-        <label asp-for="Description" class="form-label"></label>
-        <textarea asp-for="Description" class="form-control"></textarea>
-        <span asp-validation-for="Description" class="text-danger"></span>
-    </div>
-
-    <div class="mt-3 d-flex gap-2">
+    <div class="card-footer d-flex justify-content-end gap-2">
+        <a asp-action="Index" asp-route-classId="@Model.ClassId" class="btn btn-outline-secondary">İptal</a>
         <button type="submit" class="btn btn-primary">Kaydet</button>
-        <a asp-action="Index" class="btn btn-secondary">İptal</a>
     </div>
 </form>
 

@@ -44,6 +44,7 @@ public sealed class MatchController : ControllerBase
         var ev = await _db.Events
             .AsNoTracking()
             .Include(e => e.MatchDetail)
+            .Include(e => e.Class)
             .FirstOrDefaultAsync(e => e.Id == id && e.Type == EventType.Match, ct);
 
         if (ev is null) return NotFound();
