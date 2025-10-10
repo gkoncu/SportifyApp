@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Sportify.Shared.Constants;
 
 namespace Sportify.Api.DTOs.Attendance;

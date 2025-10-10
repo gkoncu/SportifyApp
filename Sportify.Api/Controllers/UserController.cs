@@ -17,8 +17,19 @@ namespace Sportify.Api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize(Policy = Policies.AdminOrCoach)]
-    public class UserController(AppDbContext _dbContext, IMapper _mapper, IAttendanceSyncService attendanceSyncService) : ControllerBase
+    public class UserController : ControllerBase
     {
+        private readonly AppDbContext _dbContext;
+        private readonly IMapper _mapper;
+        private readonly IAttendanceSyncService _attendanceSyncService;
+
+        public UserController(AppDbContext dbContext, IMapper mapper, IAttendanceSyncService attendanceSyncService)
+        {
+            _dbContext = dbContext;
+            _mapper = mapper;
+            _attendanceSyncService = attendanceSyncService;
+        }
+
         [HttpGet("profile")]
         public IActionResult GetProfile()
         {
@@ -112,7 +123,7 @@ namespace Sportify.Api.Controllers
 
         [HttpPost("create-student")]
         [Authorize]
-        public async Task<IActionResult> CreateStudent([FromBody] CreateStudentRequest dto, [FromServices] IMapper mapper)
+        public async Task<IActionResult> CreateStudent([FromBody] CreateStudentRequest dto)
         {
             if (!ModelState.IsValid)
                 return ValidationProblem(ModelState);
@@ -121,7 +132,7 @@ namespace Sportify.Api.Controllers
                 ? dto.Email.Split('@', 2)[0]
                 : Guid.NewGuid().ToString("N");
 
-            var student = mapper.Map<User>(dto);
+            var student = _mapper.Map<User>(dto);
 
             student.Username = username;
             student.Role = RoleNames.Student;
@@ -186,12 +197,12 @@ namespace Sportify.Api.Controllers
 
             if (previousClassId.HasValue && previousClassId.Value != classId)
             {
-                await attendanceSyncService.RemoveStudentFutureAttendanceAsync(student.Id, previousClassId.Value, ct);
+                await _attendanceSyncService.RemoveStudentFutureAttendanceAsync(student.Id, previousClassId.Value, ct);
             }
 
             if (student.IsActive)
             {
-                await attendanceSyncService.EnsureStudentFutureAttendanceAsync(student.Id, classId, ct);
+                await _attendanceSyncService.EnsureStudentFutureAttendanceAsync(student.Id, classId, ct);
             }
 
             return Ok(new
