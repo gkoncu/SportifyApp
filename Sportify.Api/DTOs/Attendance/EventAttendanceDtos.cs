@@ -15,6 +15,8 @@ public class EventAttendanceItemDto
     public string StudentName { get; set; } = string.Empty;
     public AttendanceStatus Status { get; set; } = AttendanceStatus.Unknown;
     public string? Note { get; set; }
+
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }
 
 public class UpdateEventAttendanceRequest

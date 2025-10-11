@@ -69,7 +69,8 @@ public sealed class AttendanceController : ControllerBase
                     StudentId = s.Id,
                     StudentName = s.Name,
                     Status = attMap.TryGetValue(s.Id, out var ex) ? ex.Status : AttendanceStatus.Unknown,
-                    Note = attMap.TryGetValue(s.Id, out var ex2) ? ex2.Note : null
+                    Note = attMap.TryGetValue(s.Id, out var ex2) ? ex2.Note : null,
+                    RowVersion = attMap.TryGetValue(s.Id, out var ex3) ? ex3.RowVersion : Array.Empty<byte>()
                 })
                 .OrderBy(x => x.StudentName)
                 .ToList()
