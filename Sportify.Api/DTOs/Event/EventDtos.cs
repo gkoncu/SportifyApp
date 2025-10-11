@@ -1,4 +1,5 @@
 ﻿using Sportify.Shared.Constants;
+using System.ComponentModel.DataAnnotations;
 
 namespace Sportify.Api.DTOs.Event;
 
@@ -64,17 +65,32 @@ public sealed class EventUpdateDto
     public MatchDetailDto? MatchDetail { get; set; }
 }
 
-public sealed class BulkGenerateRequest
+public sealed class BulkGenerateDto
 {
-    public int ClassId { get; set; }
+    [Required]
+    public int? ClassId { get; set; }
+
+    [Required]
     public DateOnly StartDate { get; set; }
+
+    [Required]
     public DateOnly EndDate { get; set; }
-    public List<DayOfWeek> DaysOfWeek { get; set; } = new();
+
+    [Required]
     public TimeOnly TimeOfDay { get; set; }
-    public int? DurationMinutes { get; set; }
-    public bool IsMandatory { get; set; } = false;
+
+    [Required]
+    public HashSet<DayOfWeek> DaysOfWeek { get; set; } = new();
+
+    public int? DurationMinutes { get; set; } = 60;
+
+    public bool IsMandatory { get; set; } = true;
+
     public string? TitlePattern { get; set; }
-    public List<DateOnly>? SkipDates { get; set; }
+
+    public HashSet<DateOnly>? SkipDates { get; set; }
+
+    public int? Type { get; set; }
 }
 
 public sealed class BulkGenerateResultDto
