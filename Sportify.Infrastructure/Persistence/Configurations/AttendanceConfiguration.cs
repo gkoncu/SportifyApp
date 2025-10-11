@@ -15,10 +15,17 @@ public class AttendanceConfiguration : IEntityTypeConfiguration<Attendance>
         b.Property(x => x.Status).HasConversion<byte>();
         b.Property(x => x.Note).HasMaxLength(256);
 
+        b.Property(x => x.EventDateUtcSnapshot);
+        b.Property(x => x.ClassIdSnapshot);
+
+        b.Property(x => x.RowVersion)
+         .IsRowVersion()
+         .IsConcurrencyToken();
+
         b.HasOne(x => x.Event)
          .WithMany(e => e.Attendances)
          .HasForeignKey(x => x.EventId)
-         .OnDelete(DeleteBehavior.SetNull);
+         .OnDelete(DeleteBehavior.NoAction);
 
         b.HasOne(x => x.Student)
          .WithMany()
