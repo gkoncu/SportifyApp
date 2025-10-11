@@ -27,9 +27,10 @@ public class UpdateEventAttendanceItem
     public int StudentId { get; set; }
     public AttendanceStatus Status { get; set; } = AttendanceStatus.Unknown;
     public string? Note { get; set; }
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }
 
-public class StudentAttendanceHistoryDto
+public class StudentAttendanceHistoryResponse
 {
     public int StudentId { get; set; }
     public List<StudentAttendanceHistoryItem> Items { get; set; } = new();
@@ -45,4 +46,12 @@ public class StudentAttendanceHistoryItem
     public string? Title { get; set; }
     public AttendanceStatus Status { get; set; }
     public string? Note { get; set; }
+}
+
+public class AttendancePatchRequest
+{
+    public int AttendanceId { get; set; }
+    public AttendanceStatus? Status { get; set; }
+    public string? Note { get; set; }
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }
