@@ -52,7 +52,7 @@ public sealed class EventUpdateDtoValidator : AbstractValidator<EventUpdateDto>
     }
 }
 
-public sealed class BulkGenerateRequestValidator : AbstractValidator<BulkGenerateRequest>
+public sealed class BulkGenerateRequestValidator : AbstractValidator<BulkGenerateDto>
 {
     public BulkGenerateRequestValidator()
     {
