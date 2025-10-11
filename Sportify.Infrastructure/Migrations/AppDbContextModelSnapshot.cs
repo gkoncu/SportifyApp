@@ -83,6 +83,12 @@ namespace Sportify.Infrastructure.Migrations
                     b.Property<Guid?>("RecordedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
 
@@ -529,7 +535,7 @@ namespace Sportify.Infrastructure.Migrations
                     b.HasOne("Sportify.Domain.Entities.Event", "Event")
                         .WithMany("Attendances")
                         .HasForeignKey("EventId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("Sportify.Domain.Entities.User", "Student")
                         .WithMany()
