@@ -26,15 +26,6 @@ public sealed class AttendanceUpdateDtoValidator : AbstractValidator<AttendanceU
     }
 }
 
-public sealed class AttendanceMarkDtoValidator : AbstractValidator<AttendanceMarkDto>
-{
-    public AttendanceMarkDtoValidator()
-    {
-        RuleFor(x => x.ClassId).GreaterThan(0);
-        RuleForEach(x => x.PresentIds).GreaterThan(0);
-    }
-}
-
 public sealed class UpdateEventAttendanceRequestValidator : AbstractValidator<UpdateEventAttendanceRequest>
 {
     public UpdateEventAttendanceRequestValidator()

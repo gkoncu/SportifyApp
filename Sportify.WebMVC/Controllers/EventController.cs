@@ -143,31 +143,46 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         var payload = new
         {
             Id = id,
-            Type = 0,
+            ClassId = (int?)vm.ClassId,
+            Type = (byte)(vm.Type),
             StartTime = start,
             EndTime = end,
-            IsMandatory = false,
+            IsMandatory = vm.IsMandatory,
             Title = vm.Title,
             Description = vm.Description,
-            Notes = (string?)null,
-            MatchDetail = (object?)null
+            Notes = vm.Notes
         };
 
         var res = await Api.PutAsJsonAsync($"{ResourcePath}/{id}", payload, ct);
-        if (!res.IsSuccessStatusCode)
+        if (res.IsSuccessStatusCode)
         {
-            ModelState.AddModelError("", "Etkinlik güncellenemedi.");
-            return View(vm);
+            TempData["Success"] = "Etkinlik güncellendi.";
+            return RedirectToAction(nameof(Index));
         }
 
-        return RedirectToAction(nameof(Index));
+        var body = await res.Content.ReadAsStringAsync(ct);
+        ModelState.AddModelError(string.Empty, $"Etkinlik güncellenemedi: {(int)res.StatusCode} {res.ReasonPhrase}. {body}");
+        return View(vm);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var res = await Api.DeleteAsync($"{ResourcePath}/{id}", ct);
+        if (id <= 0)
+        {
+            TempData["Error"] = "Geçersiz etkinlik.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var res = await Api.DeleteAsync($"/api/Event/{id}", ct);
+        if (res.IsSuccessStatusCode)
+        {
+            TempData["Success"] = "Etkinlik silindi.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        TempData["Error"] = $"Silinemedi: {(int)res.StatusCode} {res.ReasonPhrase}";
         return RedirectToAction(nameof(Index));
     }
 }

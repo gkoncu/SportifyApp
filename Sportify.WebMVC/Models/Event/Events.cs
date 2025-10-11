@@ -32,6 +32,11 @@ namespace Sportify.WebMVC.Models.Event
         public string? Description { get; set; }
 
         public string? Team { get; set; }
+
+        public int? ClassId { get; set; }    
+        public bool IsMandatory { get; set; }
+        public byte Type { get; set; } = 0;  
+        public string? Notes { get; set; }
     }
 
     public sealed class EventCreateVm

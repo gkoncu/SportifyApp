@@ -4,37 +4,47 @@
     ViewData["Title"] = "Etkinlikler";
 }
 
-<h2>@ViewData["Title"]</h2>
+<h2 class="mb-3">@ViewData["Title"]</h2>
 
 <p>
     <a asp-action="Create" class="btn btn-success">Yeni Etkinlik Ekle</a>
 </p>
 
-<table class="table table-striped">
-    <thead>
-        <tr>
-            <th>Başlık</th>
-            <th>Tarih</th>
-            <th>Takım</th>
-            <th>Açıklama</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model)
-        {
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead>
             <tr>
-                <td>@item.Title</td>
-                <td>@item.EventDate.ToString("dd.MM.yyyy")</td>
-                <td>@item.Team</td>
-                <td>@item.Description</td>
-                <td>
-                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-primary">Düzenle</a>
-                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-danger"
-                       onclick="return confirm('Silmek istediğinize emin misiniz?');">Sil</a>
-                </td>
+                <th>Başlık</th>
+                <th>Tarih</th>
+                <th>Takım/Sınıf</th>
+                <th>Açıklama</th>
+                <th style="width:260px">İşlemler</th>
             </tr>
-        }
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+            @foreach (var item in Model ?? Enumerable.Empty<Sportify.WebMVC.Models.Event.EventViewModel>())
+            {
+                <tr>
+                    <td>@item.Title</td>
+                    <td>@item.EventDate.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@item.Team</td>
+                    <td>@item.Description</td>
+                    <td class="d-flex gap-2">
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-primary">Düzenle</a>
 
+                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-danger"
+                                    onclick="return confirm('Silmek istediğinize emin misiniz?');">
+                                Sil
+                            </button>
+                        </form>
+
+                        <a asp-action="Edit" asp-controller="Attendance" asp-route-eventId="@item.Id"
+                           class="btn btn-sm btn-outline-success">Yoklama</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

@@ -108,6 +108,7 @@ public sealed class EventController : ControllerBase
     {
         var e = await _db.Events
             .Include(x => x.MatchDetail)
+            .Where(x => x.IsActive)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
         if (e is null) return NotFound();
@@ -133,6 +134,48 @@ public sealed class EventController : ControllerBase
         };
 
         return Ok(dto);
+    }
+
+    // GET /api/Event?from=XXXX-XX-XX&to=XXXX-XX-XX&classId=XX
+    [HttpGet]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<ActionResult<List<EventListDto>>> List(
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        [FromQuery] int? classId,
+        CancellationToken ct)
+    {
+        var q = _db.Events
+            .AsNoTracking()
+            .Include(e => e.Class)
+            .Where(e => e.IsActive)
+            .AsQueryable();
+
+        if (User.IsInRole(RoleNames.Coach))
+        {
+            var me = CurrentUserIdGuid;
+            q = q.Where(e => e.Class != null && e.Class.CoachId == me);
+        }
+
+        if (classId.HasValue) q = q.Where(e => e.ClassId == classId.Value);
+        if (from.HasValue) q = q.Where(e => e.StartAt >= from.Value);
+        if (to.HasValue) q = q.Where(e => e.StartAt < to.Value);
+
+        var list = await q
+            .OrderBy(e => e.StartAt)
+            .Select(e => new EventListDto
+            {
+                Id = e.Id,
+                ClassId = e.ClassId,
+                Type = e.Type,
+                StartTime = e.StartAt,
+                EndTime = e.EndAt,
+                IsMandatory = e.IsMandatory,
+                Title = e.Title
+            })
+            .ToListAsync(ct);
+
+        return Ok(list);
     }
 
     // POST /api/Event/generate
@@ -205,4 +248,55 @@ public sealed class EventController : ControllerBase
 
         return Ok(new BulkGenerateResultDto { CreatedCount = created, Skipped = skipped });
     }
+
+    // DELETE /api/Event/5
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var ev = await _db.Events
+            .Include(e => e.Class)
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
+        if (ev is null) return NotFound();
+
+        if (User.IsInRole(RoleNames.Coach) && ev.Class?.CoachId.HasValue == true && ev.Class!.CoachId!.Value != CurrentUserIdGuid)
+            return Forbid();
+
+        if (ev.IsActive)
+        {
+            ev.IsActive = false;
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return NoContent();
+    }
+
+    // PUT /api/Event/{id}
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<IActionResult> Update(int id, EventUpdateDto dto, CancellationToken ct)
+    {
+        if (id != dto.Id) return BadRequest();
+
+        var ev = await _db.Events
+            .Include(e => e.Class)
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
+        if (ev is null) return NotFound();
+
+        if (User.IsInRole(RoleNames.Coach) && ev.Class?.CoachId.HasValue == true && ev.Class!.CoachId!.Value != CurrentUserIdGuid)
+            return Forbid();
+
+        ev.ClassId = dto.ClassId;
+        ev.Type = dto.Type;
+        ev.StartAt = dto.StartTime;
+        ev.EndAt = dto.EndTime;
+        ev.IsMandatory = dto.IsMandatory;
+        ev.Title = dto.Title;
+        ev.Description = dto.Description;
+        ev.Notes = dto.Notes;
+
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
 }
