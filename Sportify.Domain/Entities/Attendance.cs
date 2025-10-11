@@ -20,4 +20,5 @@ public class Attendance
 
     public DateTime? EventDateUtcSnapshot { get; set; }
     public int? ClassIdSnapshot { get; set; }
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }
