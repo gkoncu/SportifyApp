@@ -1,10 +1,11 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Security.Claims;
+using System.Linq;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Event;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
@@ -16,50 +17,96 @@ public sealed class EventController : ControllerBase
 {
     private readonly AppDbContext _db;
 
-    public EventController(AppDbContext db)
+    public EventController(AppDbContext db) => _db = db;
+
+    private bool IsInRole(string role) => User.IsInRole(role);
+    private int? CurrentUserIdInt
     {
-        _db = db;
+        get
+        {
+            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("uid");
+            return int.TryParse(raw, out var id) ? id : (int?)null;
+        }
+    }
+    private Guid CurrentUserIdGuid
+    {
+        get
+        {
+            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            return Guid.TryParse(raw, out var g) ? g : Guid.Empty;
+        }
     }
 
-    // GET /api/Event?classId=&from=&to=&type=
-    [HttpGet]
-    public async Task<ActionResult<List<EventListDto>>> Search(
-        [FromQuery] int? classId,
-        [FromQuery] DateTime? from,
-        [FromQuery] DateTime? to,
-        [FromQuery] int? type,
-        CancellationToken ct)
+    // POST /api/Event
+    [HttpPost]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<ActionResult<int>> Create(EventCreateDto dto, CancellationToken ct)
     {
-        var q = _db.Events.AsNoTracking().Where(e => e.IsActive);
+        if (IsInRole(RoleNames.Coach) && dto.ClassId.HasValue)
+        {
+            var classCoachId = await _db.Classes.Where(c => c.Id == dto.ClassId.Value)
+                                                .Select(c => c.CoachId)
+                                                .FirstOrDefaultAsync(ct);
+            if (classCoachId.HasValue && classCoachId.Value != CurrentUserIdGuid)
+                return Forbid();
+        }
 
-        if (classId.HasValue) q = q.Where(e => e.ClassId == classId.Value);
-        if (from.HasValue) q = q.Where(e => e.StartAt >= from.Value);
-        if (to.HasValue) q = q.Where(e => e.StartAt <= to.Value);
-        if (type.HasValue) q = q.Where(e => (int)e.Type == type.Value);
+        var ev = new Event
+        {
+            ClassId = dto.ClassId,
+            Type = dto.Type,
+            StartAt = dto.StartTime,
+            EndAt = dto.EndTime,
+            IsMandatory = dto.IsMandatory,
+            Title = dto.Title,
+            Description = dto.Description,
+            Notes = dto.Notes,
+            CreatedBy = CurrentUserIdGuid,
+            CreatedAt = DateTime.UtcNow,
+            IsActive = true
+        };
 
-        var list = await q
-            .OrderBy(e => e.StartAt)
-            .Select(e => new EventListDto
+        _db.Events.Add(ev);
+        await _db.SaveChangesAsync(ct);
+
+        if (ev.ClassId.HasValue)
+        {
+            var studentIds = await _db.Classes
+                .Where(c => c.Id == ev.ClassId.Value)
+                .SelectMany(c => c.Students.Where(s => s.IsActive).Select(s => s.Id))
+                .ToListAsync(ct);
+
+            var existing = await _db.Attendances
+                .Where(a => a.EventId == ev.Id)
+                .Select(a => a.StudentId)
+                .ToListAsync(ct);
+
+            var missing = studentIds.Except(existing).ToList();
+
+            foreach (var sid in missing)
             {
-                Id = e.Id,
-                ClassId = e.ClassId,
-                Type = e.Type,
-                StartTime = e.StartAt,
-                EndTime = e.EndAt,
-                IsMandatory = e.IsMandatory,
-                Title = e.Title
-            })
-            .ToListAsync(ct);
+                _db.Attendances.Add(new Attendance
+                {
+                    EventId = ev.Id,
+                    StudentId = sid,
+                    Status = AttendanceStatus.Unknown,
+                    EventDateUtcSnapshot = ev.StartAt,
+                    ClassIdSnapshot = ev.ClassId
+                });
+            }
 
-        return Ok(list);
+            if (missing.Any())
+                await _db.SaveChangesAsync(ct);
+        }
+
+        return CreatedAtAction(nameof(Get), new { id = ev.Id }, ev.Id);
     }
 
     // GET /api/Event/{id}
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<EventDetailDto>> GetById(int id, CancellationToken ct)
+    public async Task<ActionResult<EventDetailDto>> Get(int id, CancellationToken ct)
     {
         var e = await _db.Events
-            .AsNoTracking()
             .Include(x => x.MatchDetail)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
@@ -76,8 +123,6 @@ public sealed class EventController : ControllerBase
             Title = e.Title,
             Description = e.Description,
             Notes = e.Notes,
-            CreatedBy = e.CreatedBy,
-            CreatedAt = e.CreatedAt,
             MatchDetail = e.MatchDetail is null ? null : new MatchDetailDto
             {
                 OpponentName = e.MatchDetail.OpponentName,
@@ -90,163 +135,74 @@ public sealed class EventController : ControllerBase
         return Ok(dto);
     }
 
-    // POST /api/Event
-    [HttpPost]
+    // POST /api/Event/generate
+    [HttpPost("generate")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<ActionResult<EventDetailDto>> Create([FromBody] EventCreateDto input, CancellationToken ct)
+    public async Task<ActionResult<BulkGenerateResultDto>> Generate(BulkGenerateDto dto, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        if (!dto.ClassId.HasValue) return BadRequest("ClassId is required");
 
-        var entity = new Event
+        if (IsInRole(RoleNames.Coach))
         {
-            ClassId = input.ClassId,
-            Type = input.Type,
-            StartAt = input.StartTime,
-            EndAt = input.EndTime,
-            IsMandatory = input.IsMandatory,
-            Title = input.Title,
-            Description = input.Description,
-            Notes = input.Notes,
-            CreatedBy = User.GetUserId() ?? Guid.Empty,
-            CreatedAt = DateTime.UtcNow,
-            IsActive = true,
-            MatchDetail = input.MatchDetail is null ? null : new EventMatchDetail
+            var classCoachId = await _db.Classes.Where(c => c.Id == dto.ClassId.Value)
+                                                .Select(c => c.CoachId)
+                                                .FirstOrDefaultAsync(ct);
+            if (classCoachId.HasValue && classCoachId.Value != CurrentUserIdGuid)
+                return Forbid();
+        }
+
+        var created = 0;
+        var skipped = new List<DateTime>();
+
+        var duration = dto.DurationMinutes ?? 60;
+
+        for (var day = dto.StartDate; day <= dto.EndDate; day = day.AddDays(1))
+        {
+            if (!dto.DaysOfWeek.Contains(day.DayOfWeek)) continue;
+
+            var start = day.ToDateTime(dto.TimeOfDay, DateTimeKind.Utc);
+            if (dto.SkipDates?.Contains(day) == true) { skipped.Add(start); continue; }
+
+            var exists = await _db.Events.AnyAsync(e => e.ClassId == dto.ClassId && e.StartAt == start, ct);
+            if (exists) { skipped.Add(start); continue; }
+
+            var e = new Event
             {
-                OpponentName = input.MatchDetail.OpponentName,
-                HomeScore = input.MatchDetail.HomeScore,
-                AwayScore = input.MatchDetail.AwayScore,
-                VenueAddress = input.MatchDetail.VenueAddress
-            }
-        };
+                ClassId = dto.ClassId,
+                Type = (EventType)dto.Type.GetValueOrDefault(),
+                StartAt = start,
+                EndAt = start.AddMinutes(duration),
+                IsMandatory = dto.IsMandatory,
+                Title = string.IsNullOrWhiteSpace(dto.TitlePattern) ? "Training" : dto.TitlePattern,
+                CreatedBy = CurrentUserIdGuid,
+                CreatedAt = DateTime.UtcNow,
+                IsActive = true
+            };
+            _db.Events.Add(e);
+            await _db.SaveChangesAsync(ct);
+            created++;
 
-        _db.Events.Add(entity);
-        await _db.SaveChangesAsync(ct);
-
-        if (entity.IsMandatory && entity.ClassId.HasValue && entity.StartAt.Date == DateTime.UtcNow.Date)
-        {
             var studentIds = await _db.Classes
-                .AsNoTracking()
-                .Where(c => c.Id == entity.ClassId.Value && c.IsActive)
-                .SelectMany(c => c.Students.Where(u => u.IsActive).Select(u => u.Id))
+                .Where(c => c.Id == dto.ClassId.Value)
+                .SelectMany(c => c.Students.Where(s => s.IsActive).Select(s => s.Id))
                 .ToListAsync(ct);
 
-            if (studentIds.Count > 0)
+            foreach (var sid in studentIds)
             {
-                var exists = await _db.Attendances
-                    .AsNoTracking()
-                    .Where(a => a.EventId == entity.Id)
-                    .Select(a => a.StudentId)
-                    .ToListAsync(ct);
-
-                var missing = studentIds.Except(exists).ToList();
-                if (missing.Count > 0)
+                _db.Attendances.Add(new Attendance
                 {
-                    foreach (var sid in missing)
-                    {
-                        _db.Attendances.Add(new Attendance
-                        {
-                            EventId = entity.Id,
-                            StudentId = sid,
-                            Status = AttendanceStatus.Unknown,
-                            RecordedBy = null,
-                            RecordedAt = null,
-                            EventDateUtcSnapshot = entity.StartAt,
-                            ClassIdSnapshot = entity.ClassId
-                        });
-                    }
-                    await _db.SaveChangesAsync(ct);
-                }
+                    EventId = e.Id,
+                    StudentId = sid,
+                    Status = AttendanceStatus.Unknown,
+                    EventDateUtcSnapshot = e.StartAt,
+                    ClassIdSnapshot = e.ClassId
+                });
             }
+
+            if (studentIds.Any())
+                await _db.SaveChangesAsync(ct);
         }
 
-        var dto = new EventDetailDto
-        {
-            Id = entity.Id,
-            ClassId = entity.ClassId,
-            Type = entity.Type,
-            StartTime = entity.StartAt,
-            EndTime = entity.EndAt,
-            IsMandatory = entity.IsMandatory,
-            Title = entity.Title,
-            Description = entity.Description,
-            Notes = entity.Notes,
-            CreatedBy = entity.CreatedBy,
-            CreatedAt = entity.CreatedAt,
-            MatchDetail = entity.MatchDetail is null ? null : new MatchDetailDto
-            {
-                OpponentName = entity.MatchDetail.OpponentName,
-                HomeScore = entity.MatchDetail.HomeScore,
-                AwayScore = entity.MatchDetail.AwayScore,
-                VenueAddress = entity.MatchDetail.VenueAddress
-            }
-        };
-
-        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, dto);
-    }
-
-    // PUT /api/Event/{id}
-    [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> Update(int id, [FromBody] EventUpdateDto input, CancellationToken ct)
-    {
-        if (id != input.Id) return BadRequest();
-        if (!ModelState.IsValid) return ValidationProblem(ModelState);
-
-        var e = await _db.Events
-            .Include(x => x.MatchDetail)
-            .FirstOrDefaultAsync(x => x.Id == id, ct);
-
-        if (e is null) return NotFound();
-
-        e.ClassId = input.ClassId;
-        e.Type = input.Type;
-        e.StartAt = input.StartTime;
-        e.EndAt = input.EndTime;
-        e.IsMandatory = input.IsMandatory;
-        e.Title = input.Title;
-        e.Description = input.Description;
-        e.Notes = input.Notes;
-
-        if (input.MatchDetail is null)
-        {
-            if (e.MatchDetail != null) _db.EventMatchDetails.Remove(e.MatchDetail);
-            e.MatchDetail = null;
-        }
-        else
-        {
-            if (e.MatchDetail == null)
-            {
-                e.MatchDetail = new EventMatchDetail
-                {
-                    OpponentName = input.MatchDetail.OpponentName,
-                    HomeScore = input.MatchDetail.HomeScore,
-                    AwayScore = input.MatchDetail.AwayScore,
-                    VenueAddress = input.MatchDetail.VenueAddress
-                };
-            }
-            else
-            {
-                e.MatchDetail.OpponentName = input.MatchDetail.OpponentName;
-                e.MatchDetail.HomeScore = input.MatchDetail.HomeScore;
-                e.MatchDetail.AwayScore = input.MatchDetail.AwayScore;
-                e.MatchDetail.VenueAddress = input.MatchDetail.VenueAddress;
-            }
-        }
-
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    // DELETE /api/Event/{id}
-    [HttpDelete("{id:int}")]
-    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
-    {
-        var e = await _db.Events.FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (e is null) return NotFound();
-
-        _db.Events.Remove(e);
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
+        return Ok(new BulkGenerateResultDto { CreatedCount = created, Skipped = skipped });
     }
 }

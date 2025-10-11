@@ -1,11 +1,13 @@
-﻿using AutoMapper;
+﻿using System.Security.Claims;
+using System.Linq;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Attendance;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
+using AttendanceEntity = Sportify.Domain.Entities.Attendance;
 
 namespace Sportify.Api.Controllers;
 
@@ -23,61 +25,51 @@ public sealed class AttendanceController : ControllerBase
         _mapper = mapper;
     }
 
+    private bool IsInRole(string role) => User.IsInRole(role);
+
+    private Guid CurrentUserIdGuid
+    {
+        get
+        {
+            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            return Guid.TryParse(raw, out var g) ? g : Guid.Empty;
+        }
+    }
+
     // GET /api/Attendance/event/{eventId}
     [HttpGet("event/{eventId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<EventAttendanceListDto>> GetByEvent(int eventId, CancellationToken ct)
     {
         var ev = await _db.Events
-            .AsNoTracking()
-            .Where(e => e.Id == eventId && e.IsActive)
-            .Select(e => new { e.Id, e.ClassId, e.StartAt, CoachId = e.Class!.CoachId })
-            .FirstOrDefaultAsync(ct);
-
+            .Include(e => e.Class)
+            .FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null) return NotFound();
 
-        if (User.IsCoach())
-        {
-            var uid = User.GetUserId();
-            if (uid == null || ev.CoachId == null || ev.CoachId.Value != uid.Value)
-                return Forbid();
-        }
-
-        if (ev.ClassId is null)
-            return Ok(new EventAttendanceListDto { EventId = ev.Id, ClassId = null, Items = new() });
+        if (IsInRole(RoleNames.Coach) && ev.ClassId.HasValue && ev.Class?.CoachId != CurrentUserIdGuid)
+            return Forbid();
 
         var students = await _db.Classes
-            .AsNoTracking()
-            .Where(c => c.Id == ev.ClassId.Value && c.IsActive)
-            .SelectMany(c => c.Students.Where(u => u.IsActive))
-            .Select(u => new
-            {
-                u.Id,
-                Name = u.FullName
-            })
+            .Where(c => c.Id == ev.ClassId)
+            .SelectMany(c => c.Students.Where(s => s.IsActive))
+            .Select(s => new { s.Id, Name = (s.FirstName + " " + s.LastName).Trim() })
             .ToListAsync(ct);
 
-        var studentIds = students.Select(s => s.Id).ToList();
-
-        var existing = await _db.Attendances
-            .AsNoTracking()
-            .Where(a => a.EventId == ev.Id && studentIds.Contains(a.StudentId))
-            .Select(a => new { a.StudentId, a.Status, a.Note })
-            .ToListAsync(ct);
-
-        var map = existing.ToDictionary(a => a.StudentId, a => a);
+        var attMap = await _db.Attendances
+            .Where(a => a.EventId == eventId)
+            .ToDictionaryAsync(a => a.StudentId, ct);
 
         var dto = new EventAttendanceListDto
         {
-            EventId = ev.Id,
+            EventId = eventId,
             ClassId = ev.ClassId,
             Items = students
                 .Select(s => new EventAttendanceItemDto
                 {
                     StudentId = s.Id,
                     StudentName = s.Name,
-                    Status = map.TryGetValue(s.Id, out var ex) ? ex.Status : AttendanceStatus.Unknown,
-                    Note = map.TryGetValue(s.Id, out var ex2) ? ex2.Note : null
+                    Status = attMap.TryGetValue(s.Id, out var ex) ? ex.Status : AttendanceStatus.Unknown,
+                    Note = attMap.TryGetValue(s.Id, out var ex2) ? ex2.Note : null
                 })
                 .OrderBy(x => x.StudentName)
                 .ToList()
@@ -89,160 +81,92 @@ public sealed class AttendanceController : ControllerBase
     // PUT /api/Attendance/event/{eventId}
     [HttpPut("event/{eventId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> UpdateByEvent(int eventId, [FromBody] UpdateEventAttendanceRequest input, CancellationToken ct)
+    public async Task<IActionResult> UpdateByEvent(int eventId, UpdateEventAttendanceRequest input, CancellationToken ct)
     {
-        if (input?.Items == null || input.Items.Count == 0)
-            return NoContent();
-
-        var ev = await _db.Events
-            .AsNoTracking()
-            .Where(e => e.Id == eventId)
-            .Select(e => new { e.Id, e.ClassId, e.StartAt, CoachId = e.Class!.CoachId })
-            .FirstOrDefaultAsync(ct);
-
+        var ev = await _db.Events.Include(e => e.Class).FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null) return NotFound();
 
-        if (User.IsCoach())
+        if (IsInRole(RoleNames.Coach) && ev.ClassId.HasValue && ev.Class?.CoachId != CurrentUserIdGuid)
+            return Forbid();
+
+        foreach (var item in input.Items)
         {
-            var uid = User.GetUserId();
-            if (uid == null || ev.CoachId == null || ev.CoachId.Value != uid.Value)
-                return Forbid();
-        }
+            var entity = await _db.Attendances.FirstOrDefaultAsync(a => a.EventId == eventId && a.StudentId == item.StudentId, ct);
+            var isNew = entity is null;
 
-        var now = DateTime.UtcNow;
-        var userId = User.GetUserId();
-
-        var studentIds = input.Items.Select(i => i.StudentId).Distinct().ToList();
-
-        var existing = await _db.Attendances
-            .Where(a => a.EventId == eventId && studentIds.Contains(a.StudentId))
-            .ToDictionaryAsync(a => a.StudentId, ct);
-
-        foreach (var it in input.Items)
-        {
-            if (existing.TryGetValue(it.StudentId, out var row))
+            if (isNew)
             {
-                row.Status = it.Status;
-                row.Note = it.Note;
-                row.RecordedBy = userId;
-                row.RecordedAt = now;
+                entity = new AttendanceEntity
+                {
+                    EventId = eventId,
+                    StudentId = item.StudentId
+                };
+                _db.Attendances.Add(entity);
             }
             else
             {
-                _db.Attendances.Add(new Domain.Entities.Attendance
-                {
-                    EventId = eventId,
-                    StudentId = it.StudentId,
-                    Status = it.Status,
-                    Note = it.Note,
-                    RecordedBy = userId,
-                    RecordedAt = now,
-                    EventDateUtcSnapshot = ev.StartAt,
-                    ClassIdSnapshot = ev.ClassId
-                });
+                _db.Entry(entity!).Property(nameof(AttendanceEntity.RowVersion)).OriginalValue = item.RowVersion;
             }
+
+            entity!.Status = item.Status;
+            entity.Note = item.Note;
+            entity.RecordedBy = CurrentUserIdGuid == Guid.Empty ? null : CurrentUserIdGuid;
+            entity.RecordedAt = DateTime.UtcNow;
+            entity.EventDateUtcSnapshot = ev.StartAt;
+            entity.ClassIdSnapshot = ev.ClassId;
         }
 
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    // GET /api/Attendance/student/{studentId}?from=&to=&classId=
-    [HttpGet("student/{studentId:int}")]
-    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<ActionResult<StudentAttendanceHistoryDto>> GetStudentHistory(int studentId, DateTime? from, DateTime? to, int? classId, CancellationToken ct)
-    {
-        var q = _db.Attendances.AsNoTracking().Where(a => a.StudentId == studentId);
-
-        if (from.HasValue) q = q.Where(a => (a.EventDateUtcSnapshot ?? a.RecordedAt) >= from.Value);
-        if (to.HasValue) q = q.Where(a => (a.EventDateUtcSnapshot ?? a.RecordedAt) <= to.Value);
-        if (classId.HasValue) q = q.Where(a => (a.ClassIdSnapshot ?? a.Event!.ClassId) == classId.Value);
-
-        var list = await q
-            .Select(a => new StudentAttendanceHistoryItem
-            {
-                AttendanceId = a.Id,
-                EventId = a.EventId,
-                EventDateUtc = a.EventDateUtcSnapshot ?? (DateTime?)a.Event!.StartAt,
-                ClassId = a.ClassIdSnapshot ?? a.Event!.ClassId,
-                Type = a.Event != null ? (int?)a.Event.Type : null,
-                Title = a.Event != null ? a.Event.Title : null,
-                Status = a.Status,
-                Note = a.Note
-            })
-            .OrderByDescending(x => x.EventDateUtc)
-            .ToListAsync(ct);
-
-        return Ok(new StudentAttendanceHistoryDto
+        try
         {
-            StudentId = studentId,
-            Items = list
-        });
+            await _db.SaveChangesAsync(ct);
+            return NoContent();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { Message = "Concurrency conflict. Please refresh and retry." });
+        }
     }
 
-    // GET /api/Attendance/students/{classId}
-    [HttpGet("students/{classId:int}")]
+    // PATCH /api/Attendance/{attendanceId}
+    [HttpPatch("{attendanceId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<ActionResult<IEnumerable<object>>> GetStudentsByClassForToday(int classId, CancellationToken ct)
+    public async Task<IActionResult> Patch(int attendanceId, AttendancePatchRequest input, CancellationToken ct)
     {
-        var list = await _db.Users
-            .AsNoTracking()
-            .Where(u => u.ClassId == classId && u.IsActive)
-            .OrderBy(u => u.FullName)
-            .Select(u => new
-            {
-                Id = u.Id,
-                DisplayName = string.IsNullOrWhiteSpace(u.FullName) ? u.Email : u.FullName,
-                ClassId = u.ClassId
-            })
-            .ToListAsync(ct);
+        if (attendanceId != input.AttendanceId) return BadRequest();
 
-        return Ok(list);
-    }
+        var entity = await _db.Attendances
+            .Include(a => a.Event)
+            .ThenInclude(e => e.Class)
+            .FirstOrDefaultAsync(a => a.Id == attendanceId, ct);
 
-    // POST /api/Attendance/mark
-    public sealed class AttendanceMarkDto
-    {
-        public int ClassId { get; set; }
-        public DateTime? DateUtc { get; set; }
-        public List<int> PresentIds { get; set; } = new();
-    }
+        if (entity is null) return NotFound();
 
-    [HttpPost("mark")]
-    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> MarkToday([FromBody] AttendanceMarkDto input, CancellationToken ct)
-    {
-        if (input.ClassId <= 0) return BadRequest("classId geçersiz.");
-
-        var date = (input.DateUtc ?? DateTime.UtcNow.Date).Date;
+        if (IsInRole(RoleNames.Coach) && entity.Event?.Class?.CoachId != CurrentUserIdGuid)
+            return Forbid();
 
         var now = DateTime.UtcNow;
-        var uid = User.GetUserId();
+        var ended = entity.Event?.EndAt.HasValue == true ? entity.Event!.EndAt!.Value < now : entity.Event!.StartAt < now;
+        if (ended && input.Status.HasValue && input.Note is null)
+            return BadRequest(new { Message = "Closed event attendance change requires a Note." });
 
-        var existing = await _db.Attendances
-            .Where(a => a.ClassIdSnapshot == input.ClassId && a.EventDateUtcSnapshot == date && a.Status == AttendanceStatus.Present)
-            .ToListAsync(ct);
+        _db.Entry(entity).Property(nameof(AttendanceEntity.RowVersion)).OriginalValue = input.RowVersion;
 
-        var existingSet = existing.Select(a => a.StudentId).ToHashSet();
+        if (input.Status.HasValue) entity.Status = input.Status.Value;
+        if (input.Note != null) entity.Note = input.Note;
 
-        var toAdd = input.PresentIds.Where(id => !existingSet.Contains(id)).ToList();
-        foreach (var sid in toAdd)
+        entity.RecordedBy = CurrentUserIdGuid == Guid.Empty ? null : CurrentUserIdGuid;
+        entity.RecordedAt = now;
+        entity.EventDateUtcSnapshot = entity.Event?.StartAt ?? entity.EventDateUtcSnapshot;
+        entity.ClassIdSnapshot = entity.Event?.ClassId ?? entity.ClassIdSnapshot;
+
+        try
         {
-            _db.Attendances.Add(new Domain.Entities.Attendance
-            {
-                StudentId = sid,
-                EventId = null,
-                Status = AttendanceStatus.Present,
-                Note = null,
-                RecordedBy = uid,
-                RecordedAt = now,
-                EventDateUtcSnapshot = date,
-                ClassIdSnapshot = input.ClassId
-            });
+            await _db.SaveChangesAsync(ct);
+            return NoContent();
         }
-
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { Message = "Concurrency conflict. Please refresh and retry." });
+        }
     }
-
 }
