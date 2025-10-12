@@ -26,6 +26,8 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         public DateTime? EndTime { get; set; }
         public bool IsMandatory { get; set; }
         public string? Title { get; set; }
+        public string? ClassName { get; set; }
+        public string? Description { get; set; }
     }
 
     private sealed class ApiEventDetailDto
@@ -49,8 +51,8 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
             Id = e.Id,
             Title = e.Title ?? "",
             EventDate = e.StartTime.Date,
-            Team = "",
-            Description = null
+            Team = e.ClassName ?? "",
+            Description = e.Description ?? ""
         }).ToList();
 
         return View(vm);
@@ -113,10 +115,16 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpGet]
     public async Task<IActionResult> Edit(int id, CancellationToken ct)
     {
         var dto = await Api.GetFromJsonAsync<ApiEventDetailDto>($"{ResourcePath}/{id}", ct);
         if (dto is null) return NotFound();
+
+        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
+        ViewBag.ClassOptions = classes
+            .Select(c => new SelectListItem(c.Name, c.Id.ToString(), c.Id == dto.ClassId))
+            .ToList();
 
         var vm = new EventViewModel
         {
@@ -143,31 +151,46 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         var payload = new
         {
             Id = id,
-            Type = 0,
+            ClassId = (int?)vm.ClassId,
+            Type = (byte)(vm.Type),
             StartTime = start,
             EndTime = end,
-            IsMandatory = false,
+            IsMandatory = vm.IsMandatory,
             Title = vm.Title,
             Description = vm.Description,
-            Notes = (string?)null,
-            MatchDetail = (object?)null
+            Notes = vm.Notes
         };
 
         var res = await Api.PutAsJsonAsync($"{ResourcePath}/{id}", payload, ct);
-        if (!res.IsSuccessStatusCode)
+        if (res.IsSuccessStatusCode)
         {
-            ModelState.AddModelError("", "Etkinlik güncellenemedi.");
-            return View(vm);
+            TempData["Success"] = "Etkinlik güncellendi.";
+            return RedirectToAction(nameof(Index));
         }
 
-        return RedirectToAction(nameof(Index));
+        var body = await res.Content.ReadAsStringAsync(ct);
+        ModelState.AddModelError(string.Empty, $"Etkinlik güncellenemedi: {(int)res.StatusCode} {res.ReasonPhrase}. {body}");
+        return View(vm);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var res = await Api.DeleteAsync($"{ResourcePath}/{id}", ct);
+        if (id <= 0)
+        {
+            TempData["Error"] = "Geçersiz etkinlik.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var res = await Api.DeleteAsync($"/api/Event/{id}", ct);
+        if (res.IsSuccessStatusCode)
+        {
+            TempData["Success"] = "Etkinlik silindi.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        TempData["Error"] = $"Silinemedi: {(int)res.StatusCode} {res.ReasonPhrase}";
         return RedirectToAction(nameof(Index));
     }
 }
