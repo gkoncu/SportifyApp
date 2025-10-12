@@ -12,6 +12,7 @@ public sealed class EventListDto
     public DateTime? EndTime { get; set; }
     public bool IsMandatory { get; set; }
     public string? Title { get; set; }
+    public string? ClassName { get; set; }
 }
 
 public sealed class MatchDetailDto
