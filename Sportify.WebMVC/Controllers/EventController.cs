@@ -42,20 +42,35 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         public string? Description { get; set; }
     }
 
-    public async Task<IActionResult> Index(CancellationToken ct)
+    [HttpGet]
+    public async Task<IActionResult> Index(DateTime? from, DateTime? to, CancellationToken ct)
     {
-        var apiList = await Api.GetFromJsonAsync<List<ApiEventListDto>>(ResourcePath, ct) ?? new();
+        if (!from.HasValue && !to.HasValue)
+            from = DateTime.Today.AddDays(-1);
 
-        var vm = apiList.Select(e => new EventViewModel
+        var qs = new List<string>();
+        if (from.HasValue) qs.Add($"from={from.Value:yyyy-MM-dd}");
+        if (to.HasValue) qs.Add($"to={to.Value:yyyy-MM-dd}");
+
+        var url = ResourcePath + (qs.Count > 0 ? "?" + string.Join("&", qs) : "");
+
+        var apiList = await Api.GetFromJsonAsync<List<ApiEventListDto>>(url, ct) ?? new();
+
+        var list = apiList.Select(x => new EventViewModel
         {
-            Id = e.Id,
-            Title = e.Title ?? "",
-            EventDate = e.StartTime.Date,
-            Team = e.ClassName ?? "",
-            Description = e.Description ?? ""
+            Id = x.Id,
+            Title = x.Title ?? "",
+            EventDate = x.StartTime,
+            StartTimeOfDay = x.EndTime.HasValue
+                ? x.StartTime.TimeOfDay
+                : x.StartTime.TimeOfDay,
+            EndTimeOfDay = x.EndTime?.TimeOfDay,
+
+            Team = x.ClassName ?? "",
+            Description = x.Description ?? ""
         }).ToList();
 
-        return View(vm);
+        return View(list);
     }
 
     public async Task<IActionResult> Create(CancellationToken ct)
