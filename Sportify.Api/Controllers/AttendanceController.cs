@@ -55,13 +55,45 @@ public sealed class AttendanceController : ControllerBase
             .Select(s => new { s.Id, Name = (s.FirstName + " " + s.LastName).Trim() })
             .ToListAsync(ct);
 
-        var attMap = await _db.Attendances
+        var existing = await _db.Attendances
             .Where(a => a.EventId == eventId)
-            .ToDictionaryAsync(a => a.StudentId, ct);
+            .ToListAsync(ct);
+
+        var attMap = existing.ToDictionary(a => a.StudentId);
+
+        var now = DateTime.UtcNow;
+        var recorder = CurrentUserIdGuid == Guid.Empty ? (Guid?)null : CurrentUserIdGuid;
+
+        var missingIds = students.Select(s => s.Id)
+                                 .Where(id => !attMap.ContainsKey(id))
+                                 .ToList();
+
+        if (missingIds.Count > 0)
+        {
+            var newEntities = missingIds.Select(sid => new AttendanceEntity
+            {
+                StudentId = sid,
+                EventId = eventId,
+                Status = AttendanceStatus.Unknown,
+                Note = null,
+                RecordedBy = recorder,
+                RecordedAt = now,
+                EventDateUtcSnapshot = ev.StartAt,
+                ClassIdSnapshot = ev.ClassId
+            }).ToList();
+
+            _db.Attendances.AddRange(newEntities);
+            await _db.SaveChangesAsync(ct);
+
+            foreach (var e2 in newEntities)
+                attMap[e2.StudentId] = e2;
+
+            Serilog.Log.Information("Attendance seed: added {Count} records for Event {EventId}", newEntities.Count, eventId);
+        }
 
         var dto = new EventAttendanceListDto
         {
-            EventId = eventId,
+            EventId = ev.Id,
             ClassId = ev.ClassId,
             Items = students
                 .Select(s => new EventAttendanceItemDto
@@ -84,37 +116,56 @@ public sealed class AttendanceController : ControllerBase
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<IActionResult> UpdateByEvent(int eventId, UpdateEventAttendanceRequest input, CancellationToken ct)
     {
-        var ev = await _db.Events.Include(e => e.Class).FirstOrDefaultAsync(e => e.Id == eventId, ct);
+        if (input is null || input.Items is null || input.Items.Count == 0)
+            return BadRequest(new { Message = "No items to update." });
+
+        var ev = await _db.Events
+            .Include(e => e.Class)
+            .FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null) return NotFound();
 
         if (IsInRole(RoleNames.Coach) && ev.ClassId.HasValue && ev.Class?.CoachId != CurrentUserIdGuid)
             return Forbid();
 
+        var now = DateTime.UtcNow;
+
+        var existing = await _db.Attendances
+            .Where(a => a.EventId == eventId)
+            .ToListAsync(ct);
+        var map = existing.ToDictionary(a => a.StudentId);
+
         foreach (var item in input.Items)
         {
-            var entity = await _db.Attendances.FirstOrDefaultAsync(a => a.EventId == eventId && a.StudentId == item.StudentId, ct);
-            var isNew = entity is null;
+            if (item.StudentId <= 0) continue;
 
-            if (isNew)
+            if (!map.TryGetValue(item.StudentId, out var entity))
             {
                 entity = new AttendanceEntity
                 {
+                    StudentId = item.StudentId,
                     EventId = eventId,
-                    StudentId = item.StudentId
+                    Status = AttendanceStatus.Unknown,
+                    EventDateUtcSnapshot = ev.StartAt,
+                    ClassIdSnapshot = ev.ClassId
                 };
                 _db.Attendances.Add(entity);
-            }
-            else
-            {
-                _db.Entry(entity!).Property(nameof(AttendanceEntity.RowVersion)).OriginalValue = item.RowVersion;
+                map[item.StudentId] = entity;
             }
 
-            entity!.Status = item.Status;
-            entity.Note = item.Note;
-            entity.RecordedBy = CurrentUserIdGuid == Guid.Empty ? null : CurrentUserIdGuid;
-            entity.RecordedAt = DateTime.UtcNow;
-            entity.EventDateUtcSnapshot = ev.StartAt;
-            entity.ClassIdSnapshot = ev.ClassId;
+            if (item.RowVersion is null || item.RowVersion.Length == 0)
+                return BadRequest(new { Message = "RowVersion is required." });
+            _db.Entry(entity).Property(x => x.RowVersion).OriginalValue = item.RowVersion;
+
+            var oldStatus = entity.Status;
+            var newStatus = item.Status;
+
+            entity.Status = newStatus;
+            entity.Note = string.IsNullOrWhiteSpace(item.Note) ? null : item.Note.Trim();
+            entity.RecordedBy = CurrentUserIdGuid;
+            entity.RecordedAt = now;
+
+            Serilog.Log.Information("Attendance change E:{EventId} S:{StudentId} {Old}->{New} by {User} at {AtUtc}",
+                eventId, entity.StudentId, oldStatus, newStatus, CurrentUserIdGuid, now);
         }
 
         try
@@ -128,41 +179,51 @@ public sealed class AttendanceController : ControllerBase
         }
     }
 
+
     // PATCH /api/Attendance/{attendanceId}
     [HttpPatch("{attendanceId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
-    public async Task<IActionResult> Patch(int attendanceId, AttendancePatchRequest input, CancellationToken ct)
+    public async Task<IActionResult> Patch(int attendanceId, AttendancePatchRequest dto, CancellationToken ct)
     {
-        if (attendanceId != input.AttendanceId) return BadRequest();
+        if (attendanceId <= 0) return BadRequest();
 
         var entity = await _db.Attendances
             .Include(a => a.Event)
             .ThenInclude(e => e.Class)
             .FirstOrDefaultAsync(a => a.Id == attendanceId, ct);
-
         if (entity is null) return NotFound();
 
-        if (IsInRole(RoleNames.Coach) && entity.Event?.Class?.CoachId != CurrentUserIdGuid)
+        var ev = entity.Event!;
+        if (IsInRole(RoleNames.Coach) && ev.ClassId.HasValue && ev.Class?.CoachId != CurrentUserIdGuid)
             return Forbid();
 
+        if (dto.RowVersion is null || dto.RowVersion.Length == 0)
+            return BadRequest(new { Message = "RowVersion is required." });
+
+        _db.Entry(entity).Property(x => x.RowVersion).OriginalValue = dto.RowVersion;
+
         var now = DateTime.UtcNow;
-        var ended = entity.Event?.EndAt.HasValue == true ? entity.Event!.EndAt!.Value < now : entity.Event!.StartAt < now;
-        if (ended && input.Status.HasValue && input.Note is null)
-            return BadRequest(new { Message = "Closed event attendance change requires a Note." });
+        var oldStatus = entity.Status;
+        var newStatus = dto.Status ?? oldStatus;
 
-        _db.Entry(entity).Property(nameof(AttendanceEntity.RowVersion)).OriginalValue = input.RowVersion;
+        if (dto.Status.HasValue)
+            entity.Status = dto.Status.Value;
 
-        if (input.Status.HasValue) entity.Status = input.Status.Value;
-        if (input.Note != null) entity.Note = input.Note;
+        if (dto.Note != null)
+            entity.Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim();
 
-        entity.RecordedBy = CurrentUserIdGuid == Guid.Empty ? null : CurrentUserIdGuid;
+        entity.RecordedBy = CurrentUserIdGuid;
         entity.RecordedAt = now;
-        entity.EventDateUtcSnapshot = entity.Event?.StartAt ?? entity.EventDateUtcSnapshot;
-        entity.ClassIdSnapshot = entity.Event?.ClassId ?? entity.ClassIdSnapshot;
+        entity.EventDateUtcSnapshot = ev.StartAt;
+        entity.ClassIdSnapshot = ev.ClassId;
 
         try
         {
             await _db.SaveChangesAsync(ct);
+
+            Serilog.Log.Information("Attendance patch E:{EventId} A:{AttendanceId} {Old}->{New} by {User} at {AtUtc}",
+                ev.Id, entity.Id, oldStatus, entity.Status, CurrentUserIdGuid, now);
+
             return NoContent();
         }
         catch (DbUpdateConcurrencyException)
@@ -170,4 +231,5 @@ public sealed class AttendanceController : ControllerBase
             return Conflict(new { Message = "Concurrency conflict. Please refresh and retry." });
         }
     }
+
 }
