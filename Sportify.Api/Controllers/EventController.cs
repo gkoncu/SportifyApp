@@ -162,6 +162,7 @@ public sealed class EventController : ControllerBase
         if (to.HasValue) q = q.Where(e => e.StartAt < to.Value);
 
         var list = await q
+            .Where(q => q.IsActive)
             .OrderBy(e => e.StartAt)
             .Select(e => new EventListDto
             {
@@ -171,7 +172,9 @@ public sealed class EventController : ControllerBase
                 StartTime = e.StartAt,
                 EndTime = e.EndAt,
                 IsMandatory = e.IsMandatory,
-                Title = e.Title
+                Title = e.Title,
+                ClassName = e.Class != null ? e.Class.Name : null,
+                Description = e.Description
             })
             .ToListAsync(ct);
 
