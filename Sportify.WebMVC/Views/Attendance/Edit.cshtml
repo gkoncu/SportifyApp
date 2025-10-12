@@ -13,7 +13,7 @@
         <div class="row g-2">
             <div class="col-12 col-md-4"><strong>Etkinlik:</strong> @(Model.EventTitle ?? "-")</div>
             <div class="col-12 col-md-4"><strong>Tarih/Saat:</strong> @(Model.StartTime?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "-")</div>
-            <div class="col-12 col-md-4"><strong>Sınıf:</strong> @(Model.ClassName ?? "-")</div>
+            <div class="col-12 col-md-4"><strong>Sınıf:</strong> @(string.IsNullOrWhiteSpace(Model.ClassName) ? "Genel" : Model.ClassName)</div>
         </div>
     </div>
 </div>

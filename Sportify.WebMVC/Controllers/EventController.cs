@@ -42,30 +42,69 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         public string? Description { get; set; }
     }
 
-    public async Task<IActionResult> Index(CancellationToken ct)
+    private sealed class _ClassListItem
     {
-        var apiList = await Api.GetFromJsonAsync<List<ApiEventListDto>>(ResourcePath, ct) ?? new();
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+    }
 
-        var vm = apiList.Select(e => new EventViewModel
+    [HttpGet]
+    public async Task<IActionResult> Index(DateTime? from, DateTime? to, int? classId, CancellationToken ct)
+    {
+        if (!from.HasValue && !to.HasValue && !classId.HasValue)
+            from = DateTime.Today.AddDays(-1);
+
+        var qs = new List<string>();
+        if (from.HasValue) qs.Add($"from={from.Value:yyyy-MM-dd}");
+        if (to.HasValue) qs.Add($"to={to.Value:yyyy-MM-dd}");
+        if (classId.HasValue) qs.Add($"classId={classId.Value}");
+
+        var url = ResourcePath + (qs.Count > 0 ? "?" + string.Join("&", qs) : "");
+        var apiList = await Api.GetFromJsonAsync<List<ApiEventListDto>>(url, ct) ?? new();
+
+        var list = apiList.Select(x => new EventViewModel
         {
-            Id = e.Id,
-            Title = e.Title ?? "",
-            EventDate = e.StartTime.Date,
-            Team = e.ClassName ?? "",
-            Description = e.Description ?? ""
+            Id = x.Id,
+            Title = x.Title ?? "",
+            EventDate = x.StartTime,
+            StartTimeOfDay = x.StartTime.TimeOfDay,
+            EndTimeOfDay = x.EndTime?.TimeOfDay,
+            Team = (x.ClassName ?? "Genel"),
+            Description = x.Description ?? ""
         }).ToList();
 
-        return View(vm);
+        var classes = await Api.GetFromJsonAsync<List<_ClassListItem>>(ClassesApi, ct) ?? new();
+        var opts = new List<SelectListItem>
+        {
+            new SelectListItem("Tümü", "", !classId.HasValue),
+            new SelectListItem("Genel", "0", classId.HasValue && classId.Value == 0)
+        };
+        opts.AddRange(classes.Select(c => new SelectListItem(c.Name, c.Id.ToString(), classId.HasValue && classId.Value == c.Id)));
+        ViewBag.ClassFilterOptions = opts;
+
+        return View(list);
     }
 
     public async Task<IActionResult> Create(CancellationToken ct)
     {
-        var vm = new EventCreateVm { EventDate = DateTime.Today };
+        var vm = new EventCreateVm
+        {
+            EventDate = DateTime.Today,
+            SelectedClassId = 0
+        };
+
         var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
-        vm.ClassOptions = classes
-            .OrderBy(c => c.Name)
-            .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
-            .ToList();
+
+        var classOptions = new List<SelectListItem>
+        {
+            new SelectListItem { Value = "0", Text = "Genel", Selected = vm.SelectedClassId == 0 }
+        };
+        classOptions.AddRange(
+            classes.OrderBy(c => c.Name)
+                   .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name, Selected = vm.SelectedClassId == c.Id })
+        );
+
+        vm.ClassOptions = classOptions;
         return View(vm);
     }
 
@@ -76,10 +115,15 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         if (!ModelState.IsValid)
         {
             var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
-            vm.ClassOptions = classes
-                .OrderBy(c => c.Name)
-                .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
-                .ToList();
+            var classOptions = new List<SelectListItem>
+            {
+                new SelectListItem { Value = "0", Text = "Genel", Selected = vm.SelectedClassId == 0 }
+            };
+            classOptions.AddRange(
+                classes.OrderBy(c => c.Name)
+                       .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name, Selected = vm.SelectedClassId == c.Id })
+            );
+            vm.ClassOptions = classOptions;
             return View(vm);
         }
 
@@ -88,7 +132,7 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
 
         var payload = new
         {
-            ClassId = vm.SelectedClassId,
+            ClassId = vm.SelectedClassId == 0 ? (int?)null : vm.SelectedClassId,
             Type = 0,
             StartTime = start,
             EndTime = end,
@@ -103,10 +147,15 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         if (!res.IsSuccessStatusCode)
         {
             var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
-            vm.ClassOptions = classes
-                .OrderBy(c => c.Name)
-                .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name })
-                .ToList();
+            var classOptions = new List<SelectListItem>
+            {
+                new SelectListItem { Value = "0", Text = "Genel", Selected = vm.SelectedClassId == 0 }
+            };
+            classOptions.AddRange(
+                classes.OrderBy(c => c.Name)
+                       .Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Name, Selected = vm.SelectedClassId == c.Id })
+            );
+            vm.ClassOptions = classOptions;
 
             ModelState.AddModelError("", "Etkinlik oluşturulamadı. Lütfen alanları kontrol edin.");
             return View(vm);
@@ -122,9 +171,15 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         if (dto is null) return NotFound();
 
         var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>(ClassesApi, ct) ?? new();
-        ViewBag.ClassOptions = classes
-            .Select(c => new SelectListItem(c.Name, c.Id.ToString(), c.Id == dto.ClassId))
-            .ToList();
+
+        var classOptions = new List<SelectListItem>
+        {
+            new SelectListItem("Genel", "", !dto.ClassId.HasValue)
+        };
+        classOptions.AddRange(
+            classes.Select(c => new SelectListItem(c.Name, c.Id.ToString(), c.Id == dto.ClassId))
+        );
+        ViewBag.ClassOptions = classOptions;
 
         var vm = new EventViewModel
         {
@@ -133,7 +188,11 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
             EventDate = dto.StartTime.Date,
             StartTimeOfDay = dto.StartTime.TimeOfDay,
             EndTimeOfDay = dto.EndTime?.TimeOfDay,
-            Description = dto.Description
+            Description = dto.Description,
+
+            ClassId = dto.ClassId,
+            IsMandatory = dto.IsMandatory,
+            Type = (byte)dto.Type
         };
 
         return View(vm);

@@ -157,7 +157,13 @@ public sealed class EventController : ControllerBase
             q = q.Where(e => e.Class != null && e.Class.CoachId == me);
         }
 
-        if (classId.HasValue) q = q.Where(e => e.ClassId == classId.Value);
+        if (classId.HasValue)
+        {
+            if (classId.Value == 0)
+                q = q.Where(e => e.ClassId == null);
+            else
+                q = q.Where(e => e.ClassId == classId.Value);
+        }
         if (from.HasValue) q = q.Where(e => e.StartAt >= from.Value);
         if (to.HasValue) q = q.Where(e => e.StartAt < to.Value);
 
