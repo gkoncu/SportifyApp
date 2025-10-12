@@ -65,7 +65,7 @@ public sealed class AttendanceController(IHttpClientFactory http, ILogger<Attend
         {
             ev = await Api.GetFromJsonAsync<_EventDetailDto>($"/api/Event/{eventId}");
         }
-        catch {}
+        catch { }
 
         var vm = new Sportify.WebMVC.Models.Attendance.EventAttendanceEditVm
         {
@@ -85,6 +85,20 @@ public sealed class AttendanceController(IHttpClientFactory http, ILogger<Attend
                 })
                 .ToList() ?? new()
         };
+
+        if (string.IsNullOrWhiteSpace(vm.ClassName))
+        {
+            if (att.ClassId.HasValue)
+            {
+                var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("/api/Class") ?? new();
+                var cls = classes.FirstOrDefault(c => c.Id == att.ClassId.Value);
+                vm.ClassName = cls?.Name ?? "-";
+            }
+            else
+            {
+                vm.ClassName = "Genel";
+            }
+        }
 
         return View(vm);
     }

@@ -1,4 +1,5 @@
 ﻿@using System
+@using Microsoft.AspNetCore.Mvc.Rendering
 @model IEnumerable<Sportify.WebMVC.Models.Event.EventViewModel>
 
 @{
@@ -6,6 +7,8 @@
 
     var qFrom = Context?.Request?.Query["from"].ToString();
     var qTo = Context?.Request?.Query["to"].ToString();
+    var qClassId = Context?.Request?.Query["classId"].ToString();
+    var classOpts = (IEnumerable<SelectListItem>)(ViewBag.ClassFilterOptions ?? Enumerable.Empty<SelectListItem>());
 }
 
 <h2 class="mb-3">@ViewData["Title"]</h2>
@@ -16,6 +19,23 @@
     <form class="d-flex gap-2" asp-action="Index" asp-controller="Event" method="get">
         <input class="form-control" type="date" name="from" value="@qFrom" />
         <input class="form-control" type="date" name="to" value="@qTo" />
+
+        <select class="form-select" name="classId" style="min-width:200px">
+            @foreach (var opt in classOpts)
+            {
+                if (opt.Selected)
+                {
+                    @:
+                    <option value="@opt.Value" selected="selected">@opt.Text</option>
+                }
+                else
+                {
+                    @:
+                    <option value="@opt.Value">@opt.Text</option>
+                }
+            }
+        </select>
+
         <button class="btn btn-outline-secondary" type="submit">Filtrele</button>
         <a class="btn btn-outline-dark" asp-action="Index">Temizle</a>
     </form>
@@ -36,14 +56,8 @@
             @foreach (var item in Model ?? Enumerable.Empty<Sportify.WebMVC.Models.Event.EventViewModel>())
             {
                 DateTime startDt;
-                try
-                {
-                    startDt = item.EventDate.Date.Add(item.StartTimeOfDay);
-                }
-                catch
-                {
-                    startDt = item.EventDate;
-                }
+                try { startDt = item.EventDate.Date.Add(item.StartTimeOfDay); }
+                catch { startDt = item.EventDate; }
                 bool isPast = startDt < DateTime.Now;
 
                 <tr class="@(isPast ? "table-light" : "")">
