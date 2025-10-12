@@ -1,14 +1,25 @@
-﻿@model IEnumerable<Sportify.WebMVC.Models.Event.EventViewModel>
+﻿@using System
+@model IEnumerable<Sportify.WebMVC.Models.Event.EventViewModel>
 
 @{
     ViewData["Title"] = "Etkinlikler";
+
+    var qFrom = Context?.Request?.Query["from"].ToString();
+    var qTo = Context?.Request?.Query["to"].ToString();
 }
 
 <h2 class="mb-3">@ViewData["Title"]</h2>
 
-<p>
+<div class="d-flex justify-content-between align-items-center mb-3">
     <a asp-action="Create" class="btn btn-success">Yeni Etkinlik Ekle</a>
-</p>
+
+    <form class="d-flex gap-2" asp-action="Index" asp-controller="Event" method="get">
+        <input class="form-control" type="date" name="from" value="@qFrom" />
+        <input class="form-control" type="date" name="to" value="@qTo" />
+        <button class="btn btn-outline-secondary" type="submit">Filtrele</button>
+        <a class="btn btn-outline-dark" asp-action="Index">Temizle</a>
+    </form>
+</div>
 
 <div class="table-responsive">
     <table class="table table-striped align-middle">
@@ -18,15 +29,32 @@
                 <th>Tarih</th>
                 <th>Takım/Sınıf</th>
                 <th>Açıklama</th>
-                <th style="width:260px">İşlemler</th>
+                <th style="width:300px">İşlemler</th>
             </tr>
         </thead>
         <tbody>
             @foreach (var item in Model ?? Enumerable.Empty<Sportify.WebMVC.Models.Event.EventViewModel>())
             {
-                <tr>
-                    <td>@item.Title</td>
-                    <td>@item.EventDate.ToString("dd.MM.yyyy HH:mm")</td>
+                DateTime startDt;
+                try
+                {
+                    startDt = item.EventDate.Date.Add(item.StartTimeOfDay);
+                }
+                catch
+                {
+                    startDt = item.EventDate;
+                }
+                bool isPast = startDt < DateTime.Now;
+
+                <tr class="@(isPast ? "table-light" : "")">
+                    <td>
+                        @item.Title
+                        @if (isPast)
+                        {
+                            <span class="badge bg-secondary ms-2">Geçmiş</span>
+                        }
+                    </td>
+                    <td>@startDt.ToString("dd.MM.yyyy HH:mm")</td>
                     <td>@item.Team</td>
                     <td>@item.Description</td>
                     <td class="d-flex gap-2">
