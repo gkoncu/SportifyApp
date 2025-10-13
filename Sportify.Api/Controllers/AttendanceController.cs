@@ -68,7 +68,7 @@ public sealed class AttendanceController : ControllerBase
                                  .Where(id => !attMap.ContainsKey(id))
                                  .ToList();
 
-        if (missingIds.Count > 0)
+        if (ev.IsMandatory && missingIds.Count > 0)
         {
             var newEntities = missingIds.Select(sid => new AttendanceEntity
             {
