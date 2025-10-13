@@ -82,8 +82,12 @@
                             </button>
                         </form>
 
-                        <a asp-action="Edit" asp-controller="Attendance" asp-route-eventId="@item.Id"
-                           class="btn btn-sm btn-outline-success">Yoklama</a>
+                        @if (item.IsMandatory)
+                        {
+                            <a asp-action="Edit" asp-controller="Attendance" asp-route-eventId="@item.Id"
+                                 class="btn btn-sm btn-outline-success">Yoklama</a>
+                        }
+
                     </td>
                 </tr>
             }
