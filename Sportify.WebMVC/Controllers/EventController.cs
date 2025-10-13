@@ -70,7 +70,8 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
             StartTimeOfDay = x.StartTime.TimeOfDay,
             EndTimeOfDay = x.EndTime?.TimeOfDay,
             Team = (x.ClassName ?? "Genel"),
-            Description = x.Description ?? ""
+            Description = x.Description ?? "",
+            IsMandatory = x.IsMandatory
         }).ToList();
 
         var classes = await Api.GetFromJsonAsync<List<_ClassListItem>>(ClassesApi, ct) ?? new();
