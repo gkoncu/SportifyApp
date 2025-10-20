@@ -2,25 +2,53 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Infrastructure.Auth;
-using Sportify.Shared.Constants;
 using Sportify.WebMVC.Infrastructure;
 using Sportify.WebMVC.Models;
+using System.Security.Claims;
 
 namespace Sportify.WebMVC.Controllers;
 
-[Authorize(Policy = Policies.AdminOrCoach)]
+[Authorize]
 public sealed class DocumentController(IHttpClientFactory http, ILogger<DocumentController> logger)
     : BaseController(http, logger)
 {
     private const string ResourcePath = "/api/Document";
 
-    public async Task<IActionResult> Index()
+    private int? CurrentUserIdInt
     {
-        var docs = await Api.GetFromJsonAsync<List<DocumentViewModel>>(ResourcePath) ?? new();
+        get
+        {
+            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("uid");
+            return int.TryParse(raw, out var id) ? id : (int?)null;
+        }
+    }
+
+    // /Document?studentId=123
+    public async Task<IActionResult> Index(int? studentId)
+    {
+        if (!studentId.HasValue && User.IsInRole("Student") && CurrentUserIdInt.HasValue)
+            studentId = CurrentUserIdInt.Value;
+
+        var url = ResourcePath + (studentId.HasValue ? $"?studentId={studentId.Value}" : "");
+        var docs = await Api.GetFromJsonAsync<List<DocumentViewModel>>(url) ?? new();
+
+        ViewBag.StudentId = studentId;
         return View(docs);
     }
 
-    public IActionResult Create() => View(new DocumentUploadViewModel());
+    // /Document/Create?studentId=123
+    public IActionResult Create(int? studentId)
+    {
+        var vm = new DocumentUploadViewModel();
+
+        if (!studentId.HasValue && User.IsInRole("Student") && CurrentUserIdInt.HasValue)
+            studentId = CurrentUserIdInt.Value;
+
+        if (studentId.HasValue)
+            vm.UserId = studentId.Value;
+
+        return View(vm);
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -37,7 +65,7 @@ public sealed class DocumentController(IHttpClientFactory http, ILogger<Document
         content.Add(new StringContent(vm.UserId.ToString()), "UserId");
 
         var streamContent = new StreamContent(vm.File.OpenReadStream());
-        streamContent.Headers.ContentType = new MediaTypeHeaderValue(vm.File.ContentType);
+        streamContent.Headers.ContentType = new MediaTypeHeaderValue(vm.File.ContentType ?? "application/octet-stream");
         content.Add(streamContent, "File", vm.File.FileName);
 
         var response = await Api.PostAsync($"{ResourcePath}/upload", content);
@@ -48,7 +76,7 @@ public sealed class DocumentController(IHttpClientFactory http, ILogger<Document
             return View(vm);
         }
 
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { studentId = vm.UserId });
     }
 
     public async Task<IActionResult> Edit(int id)
@@ -81,7 +109,7 @@ public sealed class DocumentController(IHttpClientFactory http, ILogger<Document
         content.Add(new StringContent(vm.UserId.ToString()), "UserId");
 
         var streamContent = new StreamContent(vm.File.OpenReadStream());
-        streamContent.Headers.ContentType = new MediaTypeHeaderValue(vm.File.ContentType);
+        streamContent.Headers.ContentType = new MediaTypeHeaderValue(vm.File.ContentType ?? "application/octet-stream");
         content.Add(streamContent, "File", vm.File.FileName);
 
         var request = new HttpRequestMessage(HttpMethod.Put, $"{ResourcePath}/{id}") { Content = content };
@@ -93,16 +121,17 @@ public sealed class DocumentController(IHttpClientFactory http, ILogger<Document
             return View(vm);
         }
 
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { studentId = vm.UserId });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(int id, int? studentId)
     {
         var res = await Api.DeleteAsync($"{ResourcePath}/{id}");
         if (!res.IsSuccessStatusCode)
             TempData["Error"] = $"Silme başarısız: {(int)res.StatusCode} {res.ReasonPhrase}";
-        return RedirectToAction(nameof(Index));
+
+        return RedirectToAction(nameof(Index), new { studentId });
     }
 }
