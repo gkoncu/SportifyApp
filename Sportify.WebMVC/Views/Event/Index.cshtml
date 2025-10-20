@@ -32,20 +32,20 @@
             <div class="form-check align-self-center ms-2">
                 <input class="form-check-input" type="checkbox" id="lockClassChk" checked
                        onclick="
-                     var f=this.closest('form');
-                     if(!this.checked){
-                       var ci=f.querySelector('[name=classId]');
-                       if(ci) ci.value='';
-                       var lc=f.querySelector('[name=lockClass]');
-                       if(lc) lc.parentNode.removeChild(lc);
-                     }
-                     f.submit();
-                   ">
+                         var f=this.closest('form');
+                         if(!this.checked){
+                           var ci=f.querySelector('[name=classId]');
+                           if(ci) ci.value='';
+                           var lc=f.querySelector('[name=lockClass]');
+                           if(lc) lc.parentNode.removeChild(lc);
+                         }
+                         f.submit();
+                       ">
                 <label class="form-check-label" for="lockClassChk">Yalnız bu sınıf</label>
             </div>
         }
 
-        <select class="form-select" name="classId" style="min-width:200px">
+        <select class="form-select" name="classId" style="min-width:200px" onchange="this.form.submit()">
             @foreach (var opt in classOpts)
             {
                 if (opt.Selected)
@@ -110,7 +110,7 @@
                         @if (item.IsMandatory)
                         {
                             <a asp-action="Edit" asp-controller="Attendance" asp-route-eventId="@item.Id"
-                                 class="btn btn-sm btn-outline-success">Yoklama</a>
+                               class="btn btn-sm btn-outline-success">Yoklama</a>
                         }
 
                     </td>
