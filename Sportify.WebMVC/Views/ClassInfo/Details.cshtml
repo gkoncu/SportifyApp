@@ -47,8 +47,11 @@
 </div>
 
 <div class="d-flex gap-2 mb-3">
-    <a class="btn btn-outline-primary"
-       asp-controller="Dashboard" asp-action="Index" asp-route-classId="@Model.Class.Id">
+    <a asp-controller="Event" asp-action="Index"
+       asp-route-classId="@Model.Class.Id"
+       asp-route-from="@DateTime.Today.AddDays(-15).ToString("yyyy-MM-dd")"
+       asp-route-lockClass="1"
+       class="btn btn-outline-primary">
         Yoklamaya Git
     </a>
     <a class="btn btn-outline-secondary"
