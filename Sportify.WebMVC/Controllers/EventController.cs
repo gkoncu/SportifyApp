@@ -253,4 +253,69 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         TempData["Error"] = $"Silinemedi: {(int)res.StatusCode} {res.ReasonPhrase}";
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpGet]
+    public async Task<IActionResult> BulkGenerate(CancellationToken ct)
+    {
+        var vm = new EventBulkGenerateVm();
+
+        var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("/api/Class", ct) ?? new();
+        vm.ClassOptions = classes
+            .OrderBy(c => c.Name)
+            .Select(c => new SelectListItem(c.Name, c.Id.ToString(), c.Id == vm.SelectedClassId))
+            .ToList();
+
+        return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkGenerate(EventBulkGenerateVm vm, CancellationToken ct)
+    {
+        if (vm.SelectedClassId <= 0)
+            ModelState.AddModelError(nameof(vm.SelectedClassId), "Sınıf seçiniz.");
+        if (vm.Weeks < 1 || vm.Weeks > 52)
+            ModelState.AddModelError(nameof(vm.Weeks), "Hafta sayısı 1-52 arası olmalı.");
+        if (vm.DaysOfWeek is null || vm.DaysOfWeek.Count == 0)
+            ModelState.AddModelError(nameof(vm.DaysOfWeek), "En az bir gün seçiniz.");
+
+        if (!ModelState.IsValid)
+        {
+            var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("/api/Class", ct) ?? new();
+            vm.ClassOptions = classes.OrderBy(c => c.Name)
+                                     .Select(c => new SelectListItem(c.Name, c.Id.ToString(), c.Id == vm.SelectedClassId))
+                                     .ToList();
+            return View(vm);
+        }
+
+        var endDate = vm.StartDate.Date.AddDays(7 * (vm.Weeks - 1) + 6);
+
+        var payload = new
+        {
+            ClassId = vm.SelectedClassId,
+            StartDate = vm.StartDate.ToString("yyyy-MM-dd"),
+            EndDate = endDate.ToString("yyyy-MM-dd"),
+            DaysOfWeek = vm.DaysOfWeek,
+            TimeOfDay = vm.TimeOfDay.ToString(@"hh\:mm\:ss"),
+            DurationMinutes = vm.DurationMinutes,
+            Type = vm.Type,
+            IsMandatory = vm.IsMandatory,
+            TitlePattern = vm.TitlePattern,
+            SkipDates = (string[]?)null
+        };
+
+        var res = await Api.PostAsJsonAsync("/api/Event/generate", payload, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            var classes = await Api.GetFromJsonAsync<List<ClassViewModel>>("/api/Class", ct) ?? new();
+            vm.ClassOptions = classes.OrderBy(c => c.Name)
+                                     .Select(c => new SelectListItem(c.Name, c.Id.ToString(), c.Id == vm.SelectedClassId))
+                                     .ToList();
+            ModelState.AddModelError(string.Empty, "Toplu etkinlik oluşturulamadı.");
+            return View(vm);
+        }
+
+        return RedirectToAction(nameof(Index), new { from = vm.StartDate.ToString("yyyy-MM-dd"), classId = vm.SelectedClassId });
+    }
+
 }
