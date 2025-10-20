@@ -99,6 +99,13 @@ public sealed class ClassController : ControllerBase
     public async Task<ActionResult<int>> Create(ClassCreateDto dto, CancellationToken ct)
     {
         var entity = _mapper.Map<Sportify.Domain.Entities.ClassEntity>(dto);
+
+        bool isNameUnique = !await _db.Classes.AnyAsync(c => c.Name == entity.Name, ct);
+        if (!isNameUnique)
+        {
+            return BadRequest(new { error = "Aynı isimde bir sınıf zaten mevcut." });
+        }
+
         _db.Classes.Add(entity);
         await _db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(GetById), new { id = entity.Id }, entity.Id);
