@@ -345,7 +345,7 @@ namespace Sportify.WebMVC.Controllers
                 return RedirectToAction("Details", "ClassInfo", new { id = classId.Value });
             }
 
-            return RedirectToAction("Index", "Students");
+            return RedirectToAction("Students", "People");
         }
 
         [HttpGet]
