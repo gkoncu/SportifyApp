@@ -87,3 +87,49 @@ public sealed class EventGenerateRequestValidator : AbstractValidator<EventGener
         });
     }
 }
+
+public sealed class EventCreateUtcValidator : AbstractValidator<EventCreateDto>
+{
+    public EventCreateUtcValidator()
+    {
+        RuleFor(x => x.StartTime)
+            .Must(IsUtc)
+            .WithMessage("StartTime UTC (Z) olmalı.");
+
+        When(x => x.EndTime.HasValue, () =>
+        {
+            RuleFor(x => x.EndTime!.Value)
+                .Must(IsUtc)
+                .WithMessage("EndTime UTC (Z) olmalı.");
+
+            RuleFor(x => x)
+                .Must(x => x.EndTime!.Value > x.StartTime)
+                .WithMessage("EndTime, StartTime'dan büyük olmalı.");
+        });
+    }
+
+    private static bool IsUtc(DateTime dt) => dt.Kind == DateTimeKind.Utc;
+}
+
+public sealed class EventUpdateUtcValidator : AbstractValidator<EventUpdateDto>
+{
+    public EventUpdateUtcValidator()
+    {
+        RuleFor(x => x.StartTime)
+            .Must(IsUtc)
+            .WithMessage("StartTime UTC (Z) olmalı.");
+
+        When(x => x.EndTime.HasValue, () =>
+        {
+            RuleFor(x => x.EndTime!.Value)
+                .Must(IsUtc)
+                .WithMessage("EndTime UTC (Z) olmalı.");
+
+            RuleFor(x => x)
+                .Must(x => x.EndTime!.Value > x.StartTime)
+                .WithMessage("EndTime, StartTime'dan büyük olmalı.");
+        });
+    }
+
+    private static bool IsUtc(DateTime dt) => dt.Kind == DateTimeKind.Utc;
+}
