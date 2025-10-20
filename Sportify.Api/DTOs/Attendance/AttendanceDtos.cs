@@ -42,10 +42,10 @@ public sealed class AttendanceUpdateDto
 
 public sealed class StudentAttendanceDto
 {
-    public int EventId { get; set; }
+    public int? EventId { get; set; }
     public DateTime EventDate { get; set; }
     public string? Title { get; set; }
     public string? ClassName { get; set; }
-    public byte Status { get; set; }
+    public AttendanceStatus Status { get; set; }
     public string? Note { get; set; }
 }
