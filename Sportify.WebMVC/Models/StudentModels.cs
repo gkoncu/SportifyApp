@@ -125,5 +125,13 @@ namespace Sportify.WebMVC.Models
         public string FullName { get; set; } = "";
         public string? ClassName { get; set; }
     }
-
+    public sealed class StudentAttendanceVm
+    {
+        public int EventId { get; set; }
+        public DateTime EventDate { get; set; }
+        public string? Title { get; set; }
+        public string? ClassName { get; set; }
+        public byte Status { get; set; }
+        public string? Note { get; set; }
+    }
 }
