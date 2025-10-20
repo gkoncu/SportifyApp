@@ -20,6 +20,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <a asp-action="Create" class="btn btn-success">Yeni Etkinlik Ekle</a>
+    <a asp-action="BulkGenerate" class="btn btn-outline-primary ms-2">Toplu Oluştur</a>
 
     <form class="d-flex gap-2" asp-action="Index" asp-controller="Event" method="get">
         <input class="form-control" type="date" name="from" value="@qFrom" />
@@ -31,20 +32,20 @@
             <div class="form-check align-self-center ms-2">
                 <input class="form-check-input" type="checkbox" id="lockClassChk" checked
                        onclick="
-                     var f=this.closest('form');
-                     if(!this.checked){
-                       var ci=f.querySelector('[name=classId]');
-                       if(ci) ci.value='';
-                       var lc=f.querySelector('[name=lockClass]');
-                       if(lc) lc.parentNode.removeChild(lc);
-                     }
-                     f.submit();
-                   ">
+                         var f=this.closest('form');
+                         if(!this.checked){
+                           var ci=f.querySelector('[name=classId]');
+                           if(ci) ci.value='';
+                           var lc=f.querySelector('[name=lockClass]');
+                           if(lc) lc.parentNode.removeChild(lc);
+                         }
+                         f.submit();
+                       ">
                 <label class="form-check-label" for="lockClassChk">Yalnız bu sınıf</label>
             </div>
         }
 
-        <select class="form-select" name="classId" style="min-width:200px">
+        <select class="form-select" name="classId" style="min-width:200px" onchange="this.form.submit()">
             @foreach (var opt in classOpts)
             {
                 if (opt.Selected)
@@ -59,9 +60,7 @@
                 }
             }
         </select>
-
-        <button class="btn btn-outline-secondary" type="submit">Filtrele</button>
-        <a class="btn btn-outline-dark" asp-action="Index">Temizle</a>
+        <a class="btn btn-outline-dark" asp-action="Index">Tümünü Göster</a>
     </form>
 </div>
 
@@ -109,7 +108,7 @@
                         @if (item.IsMandatory)
                         {
                             <a asp-action="Edit" asp-controller="Attendance" asp-route-eventId="@item.Id"
-                                 class="btn btn-sm btn-outline-success">Yoklama</a>
+                               class="btn btn-sm btn-outline-success">Yoklama</a>
                         }
 
                     </td>

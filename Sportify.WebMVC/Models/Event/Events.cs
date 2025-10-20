@@ -66,4 +66,29 @@ namespace Sportify.WebMVC.Models.Event
         public List<SelectListItem> ClassOptions { get; set; } = new();
     }
 
+    public sealed class EventBulkGenerateVm
+    {
+        public int SelectedClassId { get; set; }
+
+        public DateTime StartDate { get; set; } = DateTime.Today;
+        public int Weeks { get; set; } = 4;
+
+        public List<int> DaysOfWeek { get; set; } = new() { 1, 3, 5 };
+
+        public TimeSpan TimeOfDay { get; set; } = new TimeSpan(18, 0, 0);
+        public int DurationMinutes { get; set; } = 60;
+
+        public int? Type { get; set; } = 0;
+        public bool IsMandatory { get; set; } = true;
+        public string TitlePattern { get; set; } = "Training";
+
+        public List<SelectListItem> ClassOptions { get; set; } = new();
+        public List<SelectListItem> TypeOptions { get; set; } = new()
+    {
+        new("Training", "0", true),
+        new("Match", "1"),
+        new("Other", "2")
+    };
+    }
+
 }

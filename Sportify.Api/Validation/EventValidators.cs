@@ -68,3 +68,22 @@ public sealed class BulkGenerateRequestValidator : AbstractValidator<BulkGenerat
             .When(x => x.SkipDates != null);
     }
 }
+
+public sealed class EventGenerateRequestValidator : AbstractValidator<EventGenerateRequest>
+{
+    public EventGenerateRequestValidator()
+    {
+        RuleFor(x => x.StartDate).NotEmpty();
+        RuleFor(x => x.StartTimeOfDay).NotEqual(default(TimeSpan)).WithMessage("Başlangıç saati zorunludur.");
+        RuleFor(x => x.Weeks).GreaterThanOrEqualTo(1).LessThanOrEqualTo(52);
+        RuleFor(x => x.Type).InclusiveBetween((byte)0, (byte)10);
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.Description).MaximumLength(1024);
+
+        When(x => x.EndTimeOfDay.HasValue, () =>
+        {
+            RuleFor(x => x).Must(x => x.EndTimeOfDay!.Value > x.StartTimeOfDay)
+                .WithMessage("Bitiş saati başlangıçtan büyük olmalıdır.");
+        });
+    }
+}

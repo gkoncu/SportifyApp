@@ -69,7 +69,7 @@ public sealed class EventController : ControllerBase
         _db.Events.Add(ev);
         await _db.SaveChangesAsync(ct);
 
-        if (ev.ClassId.HasValue)
+        if (ev.IsMandatory && ev.ClassId.HasValue)
         {
             var studentIds = await _db.Classes
                 .Where(c => c.Id == ev.ClassId.Value)
@@ -234,25 +234,29 @@ public sealed class EventController : ControllerBase
             await _db.SaveChangesAsync(ct);
             created++;
 
-            var studentIds = await _db.Classes
-                .Where(c => c.Id == dto.ClassId.Value)
-                .SelectMany(c => c.Students.Where(s => s.IsActive).Select(s => s.Id))
-                .ToListAsync(ct);
-
-            foreach (var sid in studentIds)
+            // Attendance seed: SADECE zorunlu etkinliklerde (ve sınıf bağlı)
+            if (e.IsMandatory && e.ClassId.HasValue)
             {
-                _db.Attendances.Add(new Attendance
-                {
-                    EventId = e.Id,
-                    StudentId = sid,
-                    Status = AttendanceStatus.Unknown,
-                    EventDateUtcSnapshot = e.StartAt,
-                    ClassIdSnapshot = e.ClassId
-                });
-            }
+                var studentIds = await _db.Classes
+                    .Where(c => c.Id == e.ClassId.Value)
+                    .SelectMany(c => c.Students.Where(s => s.IsActive).Select(s => s.Id))
+                    .ToListAsync(ct);
 
-            if (studentIds.Any())
-                await _db.SaveChangesAsync(ct);
+                foreach (var sid in studentIds)
+                {
+                    _db.Attendances.Add(new Attendance
+                    {
+                        EventId = e.Id,
+                        StudentId = sid,
+                        Status = AttendanceStatus.Unknown,
+                        EventDateUtcSnapshot = e.StartAt,
+                        ClassIdSnapshot = e.ClassId
+                    });
+                }
+
+                if (studentIds.Any())
+                    await _db.SaveChangesAsync(ct);
+            }
         }
 
         return Ok(new BulkGenerateResultDto { CreatedCount = created, Skipped = skipped });
