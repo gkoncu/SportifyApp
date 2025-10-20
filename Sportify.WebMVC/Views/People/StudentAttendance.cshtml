@@ -1,0 +1,44 @@
+﻿@using System
+@model IEnumerable<StudentAttendanceVm>
+
+@{
+    ViewData["Title"] = "Öğrenci Yoklama Geçmişi";
+    var sid = ViewBag.StudentId;
+    var qFrom = (string?)ViewBag.From ?? Context?.Request?.Query["from"].ToString();
+    var qTo = (string?)ViewBag.To ?? Context?.Request?.Query["to"].ToString();
+}
+
+<h2 class="mb-3">@ViewData["Title"]</h2>
+
+<form method="get" class="d-flex gap-2 mb-3" asp-action="StudentAttendance" asp-route-id="@sid">
+    <input class="form-control" type="date" name="from" value="@qFrom" />
+    <input class="form-control" type="date" name="to" value="@qTo" />
+    <button class="btn btn-outline-secondary" type="submit">Filtrele</button>
+    <a class="btn btn-outline-dark" asp-action="StudentAttendance" asp-route-id="@sid">Temizle</a>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Tarih</th>
+                <th>Başlık</th>
+                <th>Sınıf</th>
+                <th>Durum</th>
+                <th>Not</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model ?? Enumerable.Empty<StudentAttendanceVm>())
+            {
+                <tr>
+                    <td>@r.EventDate.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@r.Title</td>
+                    <td>@(string.IsNullOrWhiteSpace(r.ClassName) ? "Genel" : r.ClassName)</td>
+                    <td>@r.Status</td>
+                    <td>@r.Note</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

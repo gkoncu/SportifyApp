@@ -111,6 +111,43 @@ public sealed class AttendanceController : ControllerBase
         return Ok(dto);
     }
 
+    // GET /api/Attendance/student/{studentId}?from=&to=
+    [HttpGet("student/{studentId:int}")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
+    public async Task<ActionResult<List<StudentAttendanceDto>>> GetByStudent(
+        int studentId, DateTime? from, DateTime? to, CancellationToken ct)
+    {
+        var q = _db.Attendances
+            .AsNoTracking()
+            .Where(a => a.StudentId == studentId)
+            .Include(a => a.Event)!.ThenInclude(e => e.Class)
+            .AsQueryable();
+
+        if (User.IsInRole(RoleNames.Coach))
+        {
+            var me = CurrentUserIdGuid;
+            q = q.Where(a => a.Event!.Class != null && a.Event.Class.CoachId == me);
+        }
+
+        if (from.HasValue) q = q.Where(a => a.Event!.StartAt >= from.Value);
+        if (to.HasValue) q = q.Where(a => a.Event!.StartAt < to.Value);
+
+        var list = await q
+            .OrderByDescending(a => a.Event!.StartAt)
+            .Select(a => new StudentAttendanceDto
+            {
+                EventId = a.EventId,
+                EventDate = a.Event!.StartAt,
+                Title = a.Event!.Title,
+                ClassName = a.Event!.Class != null ? a.Event.Class.Name : "Genel",
+                Status = a.Status,
+                Note = a.Note
+            })
+            .ToListAsync(ct);
+
+        return Ok(list);
+    }
+
     // PUT /api/Attendance/event/{eventId}
     [HttpPut("event/{eventId:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
