@@ -100,3 +100,16 @@ public sealed class BulkGenerateResultDto
     public int CreatedCount { get; set; }
     public List<DateTime> Skipped { get; set; } = new();
 }
+
+public sealed class EventGenerateRequest
+{
+    public int? ClassId { get; set; }
+    public DateTime StartDate { get; set; }
+    public TimeSpan StartTimeOfDay { get; set; }
+    public TimeSpan? EndTimeOfDay { get; set; }
+    public int Weeks { get; set; }
+    public byte Type { get; set; }
+    public bool IsMandatory { get; set; }
+    public string? Title { get; set; }
+    public string? Description { get; set; }
+}
