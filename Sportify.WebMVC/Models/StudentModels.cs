@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc.Rendering;
+using Sportify.Shared.Constants;
 using System.ComponentModel.DataAnnotations;
 
 namespace Sportify.WebMVC.Models
@@ -131,7 +132,7 @@ namespace Sportify.WebMVC.Models
         public DateTime EventDate { get; set; }
         public string? Title { get; set; }
         public string? ClassName { get; set; }
-        public byte Status { get; set; }
+        public AttendanceStatus Status { get; set; }
         public string? Note { get; set; }
     }
 }
