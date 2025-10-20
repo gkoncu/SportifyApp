@@ -208,9 +208,9 @@ namespace Sportify.WebMVC.Controllers
 
         // --------------------- STUDENTS ---------------------
 
-        [HttpGet("/People/Student/{id:int}")]
+        [HttpGet("/People/StudentAttendance/{id:int}")]
         [Authorize(Policy = Policies.AdminOrCoach)]
-        public async Task<IActionResult> Student(int id, DateTime? from, DateTime? to, CancellationToken ct)
+        public async Task<IActionResult> StudentAttendance(int id, DateTime? from, DateTime? to, CancellationToken ct)
         {
             if (!from.HasValue && !to.HasValue)
                 from = DateTime.Today.AddDays(-90);
@@ -222,7 +222,10 @@ namespace Sportify.WebMVC.Controllers
             var url = $"/api/Attendance/student/{id}" + (qs.Count > 0 ? "?" + string.Join("&", qs) : "");
             var rows = await Api.GetFromJsonAsync<List<StudentAttendanceVm>>(url, ct) ?? new();
 
-            return View(rows);
+            ViewBag.StudentId = id;
+            ViewBag.From = from?.ToString("yyyy-MM-dd");
+            ViewBag.To = to?.ToString("yyyy-MM-dd");
+            return View("StudentAttendance", rows);
         }
 
         [HttpGet]
