@@ -55,23 +55,42 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
             from = DateTime.Today.AddDays(-1);
 
         var qs = new List<string>();
-        if (from.HasValue) qs.Add($"from={from.Value:yyyy-MM-dd}");
-        if (to.HasValue) qs.Add($"to={to.Value:yyyy-MM-dd}");
+
+        if (from.HasValue)
+        {
+            var localStart = DateTime.SpecifyKind(from.Value.Date, DateTimeKind.Local);
+            var fromUtc = localStart.ToUniversalTime();
+            qs.Add($"from={fromUtc:yyyy-MM-ddTHH:mm:ss'Z'}");
+        }
+
+        if (to.HasValue)
+        {
+            var localEndExclusive = DateTime.SpecifyKind(to.Value.Date.AddDays(1), DateTimeKind.Local);
+            var toUtc = localEndExclusive.ToUniversalTime();
+            qs.Add($"to={toUtc:yyyy-MM-ddTHH:mm:ss'Z'}");
+        }
+
         if (classId.HasValue) qs.Add($"classId={classId.Value}");
 
         var url = ResourcePath + (qs.Count > 0 ? "?" + string.Join("&", qs) : "");
         var apiList = await Api.GetFromJsonAsync<List<ApiEventListDto>>(url, ct) ?? new();
 
-        var list = apiList.Select(x => new EventViewModel
+        var list = apiList.Select(x =>
         {
-            Id = x.Id,
-            Title = x.Title ?? "",
-            EventDate = x.StartTime,
-            StartTimeOfDay = x.StartTime.TimeOfDay,
-            EndTimeOfDay = x.EndTime?.TimeOfDay,
-            Team = (x.ClassName ?? "Genel"),
-            Description = x.Description ?? "",
-            IsMandatory = x.IsMandatory
+            var startLocal = x.StartTime.ToLocalTime();
+            var endLocal = x.EndTime?.ToLocalTime();
+
+            return new EventViewModel
+            {
+                Id = x.Id,
+                Title = x.Title ?? "",
+                EventDate = startLocal.Date,
+                StartTimeOfDay = startLocal.TimeOfDay,
+                EndTimeOfDay = endLocal?.TimeOfDay,
+                Team = (x.ClassName ?? "Genel"),
+                Description = x.Description ?? "",
+                IsMandatory = x.IsMandatory
+            };
         }).ToList();
 
         var classes = await Api.GetFromJsonAsync<List<_ClassListItem>>(ClassesApi, ct) ?? new();
@@ -128,15 +147,22 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
             return View(vm);
         }
 
-        var start = vm.EventDate.Date + vm.StartTimeOfDay;
-        DateTime? end = vm.EndTimeOfDay.HasValue ? vm.EventDate.Date + vm.EndTimeOfDay.Value : null;
+        var startLocal = vm.EventDate.Date + vm.StartTimeOfDay;
+        var startUtc = DateTime.SpecifyKind(startLocal, DateTimeKind.Local).ToUniversalTime();
+
+        DateTime? endUtc = null;
+        if (vm.EndTimeOfDay.HasValue)
+        {
+            var endLocal = vm.EventDate.Date + vm.EndTimeOfDay.Value;
+            endUtc = DateTime.SpecifyKind(endLocal, DateTimeKind.Local).ToUniversalTime();
+        }
 
         var payload = new
         {
             ClassId = vm.SelectedClassId == 0 ? (int?)null : vm.SelectedClassId,
             Type = 0,
-            StartTime = start,
-            EndTime = end,
+            StartTime = startUtc,
+            EndTime = endUtc,
             IsMandatory = vm.IsMandatory,
             Title = vm.Title,
             Description = vm.Description,
@@ -182,13 +208,16 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
         );
         ViewBag.ClassOptions = classOptions;
 
+        var startLocal = dto.StartTime.ToLocalTime();
+        var endLocal = dto.EndTime?.ToLocalTime();
+
         var vm = new EventViewModel
         {
             Id = dto.Id,
             Title = dto.Title ?? "",
-            EventDate = dto.StartTime.Date,
-            StartTimeOfDay = dto.StartTime.TimeOfDay,
-            EndTimeOfDay = dto.EndTime?.TimeOfDay,
+            EventDate = startLocal.Date,
+            StartTimeOfDay = startLocal.TimeOfDay,
+            EndTimeOfDay = endLocal?.TimeOfDay,
             Description = dto.Description,
 
             ClassId = dto.ClassId,
@@ -205,16 +234,24 @@ public sealed class EventController(IHttpClientFactory http, ILogger<EventContro
     {
         if (!ModelState.IsValid) return View(vm);
 
-        var start = vm.EventDate.Date + vm.StartTimeOfDay;
-        DateTime? end = vm.EndTimeOfDay.HasValue ? vm.EventDate.Date + vm.EndTimeOfDay.Value : null;
+        // UI local birleşimi -> UTC
+        var startLocal = vm.EventDate.Date + vm.StartTimeOfDay;
+        var startUtc = DateTime.SpecifyKind(startLocal, DateTimeKind.Local).ToUniversalTime();
+
+        DateTime? endUtc = null;
+        if (vm.EndTimeOfDay.HasValue)
+        {
+            var endLocal = vm.EventDate.Date + vm.EndTimeOfDay.Value;
+            endUtc = DateTime.SpecifyKind(endLocal, DateTimeKind.Local).ToUniversalTime();
+        }
 
         var payload = new
         {
             Id = id,
             ClassId = (int?)vm.ClassId,
             Type = (byte)(vm.Type),
-            StartTime = start,
-            EndTime = end,
+            StartTime = startUtc,
+            EndTime = endUtc,
             IsMandatory = vm.IsMandatory,
             Title = vm.Title,
             Description = vm.Description,
