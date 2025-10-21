@@ -2,23 +2,24 @@
 using Sportify.Api.DTOs.Document;
 using Sportify.Domain.Entities;
 
-namespace Sportify.Api.Mapping;
-
-public sealed class DocumentProfile : Profile
+namespace Sportify.Api.Profiles
 {
-    public DocumentProfile()
+    public sealed class DocumentProfile : Profile
     {
-        CreateMap<Document, DocumentListDto>();
-        CreateMap<Document, DocumentDetailDto>();
+        public DocumentProfile()
+        {
+            CreateMap<Document, DocumentListDto>();
+            CreateMap<Document, DocumentDetailDto>();
 
-        CreateMap<DocumentCreateDto, Document>(MemberList.None)
-            .ForMember(d => d.Id, o => o.Ignore())
-            .ForMember(d => d.Student, o => o.Ignore())
-            .ForMember(d => d.UploadDateUtc, o => o.MapFrom(_ => DateTime.UtcNow));
+            CreateMap<DocumentCreateDto, Document>(MemberList.None)
+                .ForMember(d => d.Id, o => o.Ignore())
+                .ForMember(d => d.Student, o => o.Ignore())
+                .ForMember(d => d.UploadDateUtc, o => o.MapFrom(_ => DateTime.UtcNow));
 
-        CreateMap<DocumentUpdateDto, Document>(MemberList.None)
-            .ForMember(d => d.Id, o => o.Ignore())
-            .ForMember(d => d.Student, o => o.Ignore())
-            .ForMember(d => d.UploadDateUtc, o => o.Ignore());
+            CreateMap<DocumentUpdateDto, Document>(MemberList.None)
+                .ForMember(d => d.Id, o => o.Ignore())
+                .ForMember(d => d.Student, o => o.Ignore())
+                .ForMember(d => d.UploadDateUtc, o => o.Ignore());
+        }
     }
 }

@@ -17,7 +17,10 @@ namespace Sportify.Infrastructure.Persistence.Configurations
             b.Property(x => x.Title).HasMaxLength(200);
             b.Property(x => x.Description).HasMaxLength(1000);
 
-            b.Property(x => x.UploadDateUtc).IsRequired();
+            b.Property(x => x.UploadDateUtc)
+             .HasColumnType("datetime2")
+             .HasDefaultValueSql("GETUTCDATE()")
+             .IsRequired();
 
             b.HasIndex(x => x.StudentId);
             b.HasOne(x => x.Student)
@@ -25,6 +28,8 @@ namespace Sportify.Infrastructure.Persistence.Configurations
              .HasForeignKey(x => x.StudentId)
              .OnDelete(DeleteBehavior.Restrict)
              .HasConstraintName("FK_Documents_Students_StudentId");
+
+            b.HasIndex(x => x.UploadDateUtc);
         }
     }
 }
