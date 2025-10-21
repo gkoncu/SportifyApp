@@ -38,5 +38,6 @@ namespace Sportify.Domain.Entities
 
         public DateTime? RegistrationDate { get; set; }
         public bool IsApproved { get; set; }
+
     }
 }

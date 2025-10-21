@@ -21,7 +21,7 @@ public class ProgressConfiguration : IEntityTypeConfiguration<Progress>
         builder.Property(p => p.Date).IsRequired();
 
         builder.HasOne(p => p.User)
-               .WithMany(u => u.ProgressList)
+               .WithMany()
                .HasForeignKey(p => p.UserId)
                .OnDelete(DeleteBehavior.Cascade);
     }
