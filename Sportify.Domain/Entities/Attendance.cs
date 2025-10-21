@@ -7,7 +7,7 @@ public class Attendance
     public int Id { get; set; }
 
     public int StudentId { get; set; }
-    public User Student { get; set; } = default!;
+    public Student Student { get; set; } = default!;
 
     public int? EventId { get; set; }
     public Event? Event { get; set; }

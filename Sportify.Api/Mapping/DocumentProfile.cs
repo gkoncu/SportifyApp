@@ -15,12 +15,12 @@ public sealed class DocumentProfile : Profile
         // DTO -> Entity
         CreateMap<DocumentCreateDto, Document>(MemberList.None)
             .ForMember(d => d.Id, o => o.Ignore())
-            .ForMember(d => d.User, o => o.Ignore())   // navigation
+            .ForMember(d => d.Student, o => o.Ignore())
             .ForMember(d => d.UploadDate, o => o.MapFrom(_ => DateTime.UtcNow));
 
         CreateMap<DocumentUpdateDto, Document>(MemberList.None)
             .ForMember(d => d.Id, o => o.Ignore())
-            .ForMember(d => d.User, o => o.Ignore())
-            .ForMember(d => d.UploadDate, o => o.Ignore()); // güncellemede tarihi koru
+            .ForMember(d => d.Student, o => o.Ignore())
+            .ForMember(d => d.UploadDate, o => o.Ignore());
     }
 }

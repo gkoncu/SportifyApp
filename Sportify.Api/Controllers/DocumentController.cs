@@ -58,7 +58,7 @@ public sealed class DocumentController : ControllerBase
             var coachId = CurrentUserIdGuid;
             if (coachId == Guid.Empty) return false;
 
-            var clsId = await _db.Users.AsNoTracking()
+            var clsId = await _db.Students.AsNoTracking()
                                        .Where(u => u.Id == studentId)
                                        .Select(u => u.ClassId)
                                        .FirstOrDefaultAsync(ct);
@@ -85,7 +85,7 @@ public sealed class DocumentController : ControllerBase
         {
             var me = CurrentUserIdInt;
             if (!me.HasValue) return Forbid();
-            q = q.Where(d => d.UserId == me.Value);
+            q = q.Where(d => d.StudentId == me.Value);
         }
         else if (IsInRole(RoleNames.Coach))
         {
@@ -93,7 +93,7 @@ public sealed class DocumentController : ControllerBase
             if (me == Guid.Empty) return Forbid();
 
             q = from d in _db.Documents.AsNoTracking()
-                join u in _db.Users.AsNoTracking() on d.UserId equals u.Id
+                join u in _db.Students.AsNoTracking() on d.StudentId equals u.Id
                 join c in _db.Classes.AsNoTracking() on u.ClassId equals c.Id
                 where c.CoachId == me
                 select d;
@@ -117,7 +117,7 @@ public sealed class DocumentController : ControllerBase
         var entity = await _db.Documents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
-        if (!await CanAccessStudentAsync(entity.UserId, ct)) return Forbid();
+        if (!await CanAccessStudentAsync(entity.StudentId, ct)) return Forbid();
 
         var dto = _mapper.Map<DocumentDetailDto>(entity);
         return Ok(dto);
@@ -148,8 +148,8 @@ public sealed class DocumentController : ControllerBase
         var entity = await _db.Documents.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
-        if (!await CanAccessStudentAsync(entity.UserId, ct)) return Forbid();
-        if (input.UserId != entity.UserId) return BadRequest("UserId değiştirilemez.");
+        if (!await CanAccessStudentAsync(entity.StudentId, ct)) return Forbid();
+        if (input.UserId != entity.StudentId) return BadRequest("UserId değiştirilemez.");
 
         _mapper.Map(input, entity);
         await _db.SaveChangesAsync(ct);
@@ -164,7 +164,7 @@ public sealed class DocumentController : ControllerBase
         var entity = await _db.Documents.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
-        if (!await CanAccessStudentAsync(entity.UserId, ct)) return Forbid();
+        if (!await CanAccessStudentAsync(entity.StudentId, ct)) return Forbid();
 
         _db.Documents.Remove(entity);
         await _db.SaveChangesAsync(ct);
@@ -196,7 +196,7 @@ public sealed class DocumentController : ControllerBase
 
         var entity = new Domain.Entities.Document
         {
-            UserId = input.UserId,
+            StudentId = input.UserId,
             FileName = input.File.FileName,
             FilePath = relativePath,
             FileType = input.File.ContentType ?? "",

@@ -25,9 +25,6 @@ namespace Sportify.Infrastructure.Persistence.Configurations
             builder.Property(c => c.CoachId)
                 .IsRequired(false);
 
-            builder.Property(c => c.TeacherId)
-                .IsRequired(false);
-
         }
     }
 }
