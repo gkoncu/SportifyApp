@@ -1,23 +1,21 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Sportify.Domain.Entities
 {
-    public class Document
+    public sealed class Document
     {
-            public int Id { get; set; }
-            public int UserId { get; set; }
+        public int Id { get; set; }
 
-            public string FileName { get; set; } = string.Empty;
-            public string FilePath { get; set; } = string.Empty;
-            public string FileType { get; set; } = string.Empty;
-            public DateTime UploadDate { get; set; } = DateTime.UtcNow;
+        public int StudentId { get; set; }
+        public Student? Student { get; set; }
 
+        public string FileName { get; set; } = "";
+        public string? FilePath { get; set; }
+        public string? FileType { get; set; }
+        public long? SizeBytes { get; set; }
 
-            public User User { get; set; } = null!;
-        }
-
+        public DateTime UploadDateUtc { get; set; }
+        public string? Title { get; set; }
+        public string? Description { get; set; }
+    }
 }

@@ -1,27 +1,30 @@
-﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Sportify.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace Sportify.Infrastructure.Persistence.Configurations;
-
-public class DocumentConfiguration : IEntityTypeConfiguration<Document>
+namespace Sportify.Infrastructure.Persistence.Configurations
 {
-    public void Configure(EntityTypeBuilder<Document> builder)
+    public sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
     {
-        builder.HasKey(d => d.Id);
+        public void Configure(EntityTypeBuilder<Document> b)
+        {
+            b.ToTable("Documents");
+            b.HasKey(x => x.Id);
 
-        builder.Property(d => d.FileName).IsRequired().HasMaxLength(255);
-        builder.Property(d => d.FileType).IsRequired().HasMaxLength(100);
-        builder.Property(d => d.UploadDate).IsRequired();
+            b.Property(x => x.FileName).HasMaxLength(260).IsRequired();
+            b.Property(x => x.FileType).HasMaxLength(128);
+            b.Property(x => x.FilePath).HasMaxLength(512);
+            b.Property(x => x.Title).HasMaxLength(200);
+            b.Property(x => x.Description).HasMaxLength(1000);
 
-        builder.HasOne(d => d.User)
-               .WithMany(u => u.Documents)
-               .HasForeignKey(d => d.UserId)
-               .OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.UploadDateUtc).IsRequired();
+
+            b.HasIndex(x => x.StudentId);
+            b.HasOne(x => x.Student)
+             .WithMany()
+             .HasForeignKey(x => x.StudentId)
+             .OnDelete(DeleteBehavior.Restrict)
+             .HasConstraintName("FK_Documents_Students_StudentId");
+        }
     }
 }
