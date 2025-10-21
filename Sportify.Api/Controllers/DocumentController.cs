@@ -103,7 +103,7 @@ public sealed class DocumentController : ControllerBase
             return Forbid();
         }
 
-        var list = await q.OrderByDescending(x => x.UploadDate)
+        var list = await q.OrderByDescending(x => x.UploadDateUtc)
                           .ProjectTo<DocumentListDto>(_mapper.ConfigurationProvider)
                           .ToListAsync(ct);
 
@@ -200,7 +200,7 @@ public sealed class DocumentController : ControllerBase
             FileName = input.File.FileName,
             FilePath = relativePath,
             FileType = input.File.ContentType ?? "",
-            UploadDate = DateTime.UtcNow
+            UploadDateUtc = DateTime.UtcNow
         };
 
         _db.Documents.Add(entity);

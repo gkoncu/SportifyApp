@@ -8,19 +8,17 @@ public sealed class DocumentProfile : Profile
 {
     public DocumentProfile()
     {
-        // Entity -> DTO
         CreateMap<Document, DocumentListDto>();
         CreateMap<Document, DocumentDetailDto>();
 
-        // DTO -> Entity
         CreateMap<DocumentCreateDto, Document>(MemberList.None)
             .ForMember(d => d.Id, o => o.Ignore())
             .ForMember(d => d.Student, o => o.Ignore())
-            .ForMember(d => d.UploadDate, o => o.MapFrom(_ => DateTime.UtcNow));
+            .ForMember(d => d.UploadDateUtc, o => o.MapFrom(_ => DateTime.UtcNow));
 
         CreateMap<DocumentUpdateDto, Document>(MemberList.None)
             .ForMember(d => d.Id, o => o.Ignore())
             .ForMember(d => d.Student, o => o.Ignore())
-            .ForMember(d => d.UploadDate, o => o.Ignore());
+            .ForMember(d => d.UploadDateUtc, o => o.Ignore());
     }
 }
