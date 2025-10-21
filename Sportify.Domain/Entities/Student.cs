@@ -19,7 +19,6 @@ namespace Sportify.Domain.Entities
         [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
         public int? Age { get; private set; }
 
-        // Kimlik / spor
         public string? Tckn { get; set; }
         public string? Branch { get; set; }
         public string? Team { get; set; }
