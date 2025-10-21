@@ -19,7 +19,7 @@ namespace Sportify.Infrastructure.Persistence.Configurations
 
             b.HasIndex(p => p.StudentId);
             b.HasOne(p => p.Student)
-             .WithMany()
+             .WithMany(s => s.ProgressList)
              .HasForeignKey(p => p.StudentId)
              .OnDelete(DeleteBehavior.Cascade)
              .HasConstraintName("FK_Progress_Students_StudentId");

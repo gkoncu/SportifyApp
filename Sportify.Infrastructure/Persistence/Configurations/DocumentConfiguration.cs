@@ -24,7 +24,7 @@ namespace Sportify.Infrastructure.Persistence.Configurations
 
             b.HasIndex(x => x.StudentId);
             b.HasOne(x => x.Student)
-             .WithMany()
+             .WithMany(s => s.Documents)
              .HasForeignKey(x => x.StudentId)
              .OnDelete(DeleteBehavior.Restrict)
              .HasConstraintName("FK_Documents_Students_StudentId");

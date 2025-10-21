@@ -39,5 +39,9 @@ namespace Sportify.Domain.Entities
         public DateTime? RegistrationDate { get; set; }
         public bool IsApproved { get; set; }
 
+        public ICollection<Document> Documents { get; set; } = new List<Document>();
+        public ICollection<Attendance> Attendances { get; set; } = new List<Attendance>();
+        public ICollection<Progress> ProgressList { get; set; } = new List<Progress>();
+
     }
 }
