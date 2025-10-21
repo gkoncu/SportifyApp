@@ -1,26 +1,50 @@
 ﻿@model Sportify.WebMVC.Models.DocumentUploadViewModel
-
-<h2>Belge Yükle</h2>
-
-<form asp-action="Create" method="post" enctype="multipart/form-data">
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-    <div class="form-group">
-        <label asp-for="UserId"></label>
-        <input asp-for="UserId" class="form-control" />
-        <span asp-validation-for="UserId" class="text-danger"></span>
-    </div>
-
-    <div class="form-group">
-        <label asp-for="File"></label>
-        <input asp-for="File" type="file" class="form-control" />
-        <span asp-validation-for="File" class="text-danger"></span>
-    </div>
-
-    <button type="submit" class="btn btn-primary">Yükle</button>
-    <a asp-action="Index" class="btn btn-secondary">İptal</a>
-</form>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
+@{
+    ViewData["Title"] = "Yeni Döküman Yükle";
+    var studentId = Model.UserId;
+    var backHref = studentId > 0
+        ? (Url.Action("Index", "Document", new { studentId }) ?? "#")
+        : (Url.Action("Index", "Document") ?? "#");
 }
+
+<h2 class="mb-3">Yeni Döküman Yükle</h2>
+
+<div class="mb-3">
+    <a class="btn btn-secondary" href="@backHref">← Döküman Listesi</a>
+</div>
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger">Lütfen alanları kontrol edin.</div>
+}
+
+<form method="post" enctype="multipart/form-data" action="@Url.Action("Create","Document")">
+    @Html.AntiForgeryToken()
+
+    @if (studentId > 0)
+    {
+        <input type="hidden" name="UserId" value="@studentId" />
+    }
+    else
+    {
+        <div class="mb-3">
+            <label class="form-label">Öğrenci ID</label>
+            <input type="number" name="UserId" value="0" class="form-control" min="1" />
+            <small class="text-muted">Öğrenci detayından gelmediyseniz ID giriniz.</small>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Dosya</label>
+                <input type="file" name="File" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" />
+                <small class="text-muted">İzin verilen: pdf, jpg, png, doc, docx — Maks 10MB.</small>
+            </div>
+        </div>
+        <div class="card-footer d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Yükle</button>
+            <a class="btn btn-outline-secondary" href="@backHref">İptal</a>
+        </div>
+    </div>
+</form>
