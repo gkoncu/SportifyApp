@@ -46,7 +46,7 @@ namespace Sportify.Api.Controllers
         [HttpGet("students")]
         public async Task<IActionResult> GetAllStudents()
         {
-            var q = _dbContext.Users
+            var q = _dbContext.Students
                 .AsNoTracking()
                 .Where(u => u.Role == RoleNames.Student);
 
@@ -73,7 +73,7 @@ namespace Sportify.Api.Controllers
         [Authorize]
         public async Task<IActionResult> GetById(int id, CancellationToken ct)
         {
-            var u = await _dbContext.Users
+            var u = await _dbContext.Students
                 .Include(x => x.Class)
                 .FirstOrDefaultAsync(x => x.Id == id && x.Role == RoleNames.Student, ct);
 
@@ -120,7 +120,7 @@ namespace Sportify.Api.Controllers
                 ? dto.Email.Split('@', 2)[0]
                 : Guid.NewGuid().ToString("N");
 
-            var student = mapper.Map<User>(dto);
+            var student = mapper.Map<Student>(dto);
 
             student.Username = username;
             student.Role = RoleNames.Student;
@@ -131,7 +131,7 @@ namespace Sportify.Api.Controllers
             student.Team ??= null;
             student.Address ??= null;
 
-            _dbContext.Users.Add(student);
+            _dbContext.Students.Add(student);
             await _dbContext.SaveChangesAsync();
 
             return Ok(new { student.Id });
@@ -141,7 +141,7 @@ namespace Sportify.Api.Controllers
         [Authorize]
         public async Task<IActionResult> AssignClassToStudent(int id, int classId)
         {
-            var student = await _dbContext.Users
+            var student = await _dbContext.Students
                 .FirstOrDefaultAsync(u => u.Id == id && u.Role == RoleNames.Student);
 
             if (student is null)
@@ -163,7 +163,7 @@ namespace Sportify.Api.Controllers
         [Authorize(Roles = RoleNames.Admin)]
         public async Task<IActionResult> DeleteStudent(int id, CancellationToken ct)
         {
-            var user = await _dbContext.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+            var user = await _dbContext.Students.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (user is null) return NotFound();
 
             if (!string.Equals(user.Role, RoleNames.Student, StringComparison.OrdinalIgnoreCase))
@@ -172,13 +172,13 @@ namespace Sportify.Api.Controllers
             var att = await _dbContext.Attendances.Where(a => a.StudentId == id).ToListAsync(ct);
             if (att.Count > 0) _dbContext.Attendances.RemoveRange(att);
 
-            var docs = await _dbContext.Documents.Where(d => d.UserId == id).ToListAsync(ct);
+            var docs = await _dbContext.Documents.Where(d => d.StudentId == id).ToListAsync(ct);
             if (docs.Count > 0) _dbContext.Documents.RemoveRange(docs);
 
             var prog = await _dbContext.Progresses.Where(p => p.UserId == id).ToListAsync(ct);
             if (prog.Count > 0) _dbContext.Progresses.RemoveRange(prog);
 
-            _dbContext.Users.Remove(user);
+            _dbContext.Students.Remove(user);
             await _dbContext.SaveChangesAsync(ct);
 
             return NoContent();

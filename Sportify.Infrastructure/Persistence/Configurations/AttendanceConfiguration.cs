@@ -2,41 +2,38 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Sportify.Domain.Entities;
 
-namespace Sportify.Infrastructure.Persistence.Configurations;
-
-public class AttendanceConfiguration : IEntityTypeConfiguration<Attendance>
+namespace Sportify.Infrastructure.Persistence.Configurations
 {
-    public void Configure(EntityTypeBuilder<Attendance> b)
+    public sealed class AttendanceConfiguration : IEntityTypeConfiguration<Attendance>
     {
-        b.ToTable("Attendances");
+        public void Configure(EntityTypeBuilder<Attendance> b)
+        {
+            b.ToTable("EventAttendance");
 
-        b.HasKey(x => x.Id);
+            b.HasKey(x => new { x.EventId, x.StudentId });
 
-        b.Property(x => x.Status).HasConversion<byte>();
-        b.Property(x => x.Note).HasMaxLength(256);
+            b.Property(x => x.Status)
+             .HasConversion<byte>()
+             .IsRequired();
 
-        b.Property(x => x.EventDateUtcSnapshot);
-        b.Property(x => x.ClassIdSnapshot);
+            b.Property(x => x.Note).HasMaxLength(500);
+            b.Property(x => x.RecordedBy).HasMaxLength(100);
+            b.Property(x => x.RecordedAt).HasColumnType("datetime2");
 
-        b.Property(x => x.RowVersion)
-         .IsRowVersion()
-         .IsConcurrencyToken();
+            b.HasIndex(x => x.EventId);
+            b.HasIndex(x => x.StudentId);
 
-        b.HasOne(x => x.Event)
-         .WithMany(e => e.Attendances)
-         .HasForeignKey(x => x.EventId)
-         .OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.Event)
+             .WithMany(e => e.Attendances)
+             .HasForeignKey(x => x.EventId)
+             .OnDelete(DeleteBehavior.Cascade)
+             .HasConstraintName("FK_EventAttendance_Events_EventId");
 
-        b.HasOne(x => x.Student)
-         .WithMany()
-         .HasForeignKey(x => x.StudentId)
-         .OnDelete(DeleteBehavior.NoAction);
-
-        b.HasIndex(x => new { x.EventId, x.StudentId })
-         .IsUnique()
-         .HasFilter("[EventId] IS NOT NULL");
-
-        b.HasIndex(x => x.EventId);
-        b.HasIndex(x => new { x.StudentId, x.RecordedAt });
+            b.HasOne(x => x.Student)
+             .WithMany(s => s.Attendances)
+             .HasForeignKey(x => x.StudentId)
+             .OnDelete(DeleteBehavior.Restrict)
+             .HasConstraintName("FK_EventAttendance_Students_StudentId");
+        }
     }
 }

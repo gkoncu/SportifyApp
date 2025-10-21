@@ -151,7 +151,7 @@ public sealed class AccountsController : ControllerBase
                 return Forbid();
         }
 
-        var user = await db.Users
+        var user = await db.Students
             .Include(u => u.Class)
             .FirstOrDefaultAsync(u => u.Id == targetId.Value, ct);
         if (user is null) return NotFound();

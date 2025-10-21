@@ -1,28 +1,28 @@
-﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Sportify.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace Sportify.Infrastructure.Persistence.Configurations;
-
-public class ProgressConfiguration : IEntityTypeConfiguration<Progress>
+namespace Sportify.Infrastructure.Persistence.Configurations
 {
-    public void Configure(EntityTypeBuilder<Progress> builder)
+    public sealed class ProgressConfiguration : IEntityTypeConfiguration<Progress>
     {
-        builder.HasKey(p => p.Id);
+        public void Configure(EntityTypeBuilder<Progress> b)
+        {
+            b.ToTable("Progress");
 
-        builder.Property(p => p.HeightCm).IsRequired();
-        builder.Property(p => p.WeightKg).IsRequired();
-        builder.Property(p => p.Bmi).IsRequired();
-        builder.Property(p => p.Date).IsRequired();
+            b.HasKey(p => p.Id);
 
-        builder.HasOne(p => p.User)
-               .WithMany(u => u.ProgressList)
-               .HasForeignKey(p => p.UserId)
-               .OnDelete(DeleteBehavior.Cascade);
+            b.Property(p => p.HeightCm).IsRequired();
+            b.Property(p => p.WeightKg).IsRequired();
+            b.Property(p => p.Bmi).IsRequired();
+            b.Property(p => p.Date).IsRequired();
+
+            b.HasIndex(p => p.StudentId);
+            b.HasOne(p => p.Student)
+             .WithMany(s => s.ProgressList)
+             .HasForeignKey(p => p.StudentId)
+             .OnDelete(DeleteBehavior.Cascade)
+             .HasConstraintName("FK_Progress_Students_StudentId");
+        }
     }
 }

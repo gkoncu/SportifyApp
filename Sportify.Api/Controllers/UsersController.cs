@@ -30,7 +30,7 @@ public sealed class UsersController : ControllerBase
             if (cls.CoachId != me) return Forbid();
         }
 
-        var list = await _db.Users
+        var list = await _db.Students
             .AsNoTracking()
             .Where(u => u.ClassId == classId)
             .OrderBy(u =>
@@ -54,7 +54,7 @@ public sealed class UsersController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<UserDetailDto>> GetOne(int id, CancellationToken ct)
     {
-        var u = await _db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var u = await _db.Students.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (u is null) return NotFound();
 
         if (User.IsCoach())
@@ -98,7 +98,7 @@ public sealed class UsersController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        var u = await _db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var u = await _db.Students.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (u is null) return NotFound();
 
         if (User.IsCoach())

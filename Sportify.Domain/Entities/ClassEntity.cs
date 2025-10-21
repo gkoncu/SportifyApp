@@ -14,12 +14,11 @@ namespace Sportify.Domain.Entities
         public string Name { get; set; } = null!;
 
         public Guid? CoachId { get; set; }
-        public Guid? TeacherId { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public bool IsActive { get; set; } = true;
 
-        public List<User> Students { get; set; } = new();
+        public List<Student> Students { get; set; } = new();
 
         public ICollection<Event> Events { get; set; } = new List<Event>();
     }

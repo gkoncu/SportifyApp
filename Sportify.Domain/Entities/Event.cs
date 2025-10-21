@@ -1,4 +1,6 @@
-﻿using Sportify.Shared.Constants;
+﻿using System;
+using System.Collections.Generic;
+using Sportify.Shared.Constants;
 
 namespace Sportify.Domain.Entities;
 
@@ -10,8 +12,10 @@ public class Event
     public ClassEntity? Class { get; set; }
 
     public EventType Type { get; set; }
+
     public DateTime StartAt { get; set; }
     public DateTime? EndAt { get; set; }
+
     public bool IsMandatory { get; set; }
 
     public string? Title { get; set; }

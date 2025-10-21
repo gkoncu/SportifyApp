@@ -13,7 +13,7 @@ namespace Sportify.Infrastructure.Persistence
         public AppDbContext(DbContextOptions<AppDbContext> options)
             : base(options) { }
 
-        public DbSet<User> Users => Set<User>();
+        public DbSet<Student> Students => Set<Student>();
         public DbSet<Progress> Progresses => Set<Progress>();
         public DbSet<Document> Documents => Set<Document>();
         public DbSet<Match> Matches => Set<Match>();

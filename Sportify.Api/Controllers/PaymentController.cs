@@ -80,14 +80,14 @@ public sealed class PaymentController : ControllerBase
     [HttpGet("students/{classId:int}")]
     public async Task<ActionResult<IEnumerable<UserMiniDto>>> GetStudentsForPayments(int classId, CancellationToken ct)
     {
-        var list = await _db.Users
+        var list = await _db.Students
             .AsNoTracking()
             .Where(u => u.ClassId == classId)
-            .OrderBy(u => u.Username)
+            .OrderBy(u => u.FullName)
             .Select(u => new UserMiniDto
             {
                 Id = u.Id,
-                DisplayName = string.IsNullOrWhiteSpace(u.Username) ? u.Email : u.Username,
+                DisplayName = u.FullName,
                 ClassId = u.ClassId
             })
             .ToListAsync(ct);
