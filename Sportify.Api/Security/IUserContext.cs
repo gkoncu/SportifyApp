@@ -1,9 +1,14 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
+using System;
+using System.Linq;
 using System.Linq.Expressions;
 using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
+using ClassEntity = Sportify.Domain.Entities.ClassEntity;
+using StudentEntity = Sportify.Domain.Entities.Student;
 
 namespace Sportify.Api.Security
 {
@@ -20,7 +25,10 @@ namespace Sportify.Api.Security
 
         Task<bool> CanAccessStudentAsync(ClaimsPrincipal user, int studentId, CancellationToken ct = default);
         IQueryable<T> FilterByCoach<T>(IQueryable<T> source, Expression<Func<T, int>> studentIdSelector, Guid coachUserId);
-        IQueryable<Student> FilterStudentsForCoach(IQueryable<Student> source, Guid coachUserId);
+        IQueryable<StudentEntity> FilterStudentsForCoach(IQueryable<StudentEntity> source, Guid coachUserId);
+
+        Task<bool> CanAccessClassAsync(ClaimsPrincipal user, int classId, CancellationToken ct = default);
+        IQueryable<ClassEntity> FilterClassesForCoach(IQueryable<ClassEntity> source, Guid coachUserId);
     }
 
     public sealed class UserContext : IUserContext
@@ -106,14 +114,47 @@ namespace Sportify.Api.Security
             return q;
         }
 
-        public IQueryable<Student> FilterStudentsForCoach(IQueryable<Student> source, Guid coachUserId)
+        public IQueryable<StudentEntity> FilterStudentsForCoach(IQueryable<StudentEntity> source, Guid coachUserId)
         {
             return from s in source
                    join c in _db.Classes.AsNoTracking() on s.ClassId equals c.Id
                    where c.CoachId == coachUserId
                    select s;
         }
-    }
 
+        public async Task<bool> CanAccessClassAsync(ClaimsPrincipal user, int classId, CancellationToken ct = default)
+        {
+            if (IsAdmin(user)) return true;
+
+            if (IsStudent(user))
+            {
+                var me = await GetCurrentStudentIdAsync(user, ct);
+                if (!me.HasValue) return false;
+
+                var myClassId = await _db.Students.AsNoTracking()
+                                  .Where(s => s.Id == me.Value)
+                                  .Select(s => s.ClassId)
+                                  .FirstOrDefaultAsync(ct);
+
+                return myClassId.HasValue && myClassId.Value == classId;
+            }
+
+            if (IsCoach(user))
+            {
+                var coachId = GetUserIdAsGuid(user);
+                if (coachId is null) return false;
+
+                return await _db.Classes.AsNoTracking()
+                    .AnyAsync(c => c.Id == classId && c.CoachId == coachId.Value, ct);
+            }
+
+            return false;
+        }
+
+        public IQueryable<ClassEntity> FilterClassesForCoach(IQueryable<ClassEntity> source, Guid coachUserId)
+        {
+            return source.Where(c => c.CoachId == coachUserId);
+        }
+    }
 
 }
