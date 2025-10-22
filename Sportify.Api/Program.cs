@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using AutoMapper;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -7,13 +8,13 @@ using Microsoft.OpenApi.Models;
 using Serilog;
 using Sportify.Api.Data;
 using Sportify.Api.Identity;
+using Sportify.Api.Security;
 using Sportify.Application.Services.Common;
+using Sportify.Infrastructure.Auth;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Shared.Constants;
 using System.Security.Claims;
 using System.Text;
-using AutoMapper;
-using Sportify.Infrastructure.Auth;
-using Sportify.Shared.Constants;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -39,6 +40,9 @@ options.AddPolicy(Policies.AdminOrCoach, policy =>
 policy.RequireRole(RoleNames.Admin, RoleNames.Coach)));
 
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUserContext, UserContext>();
 
 // -------------------- AutoMapper --------------------
 builder.Services.AddSingleton<IMapper>(_ =>
@@ -160,7 +164,6 @@ if (app.Environment.IsDevelopment())
 
     try
     {
-        // Sadece doğrulamak istediğin profilleri ekle:
         var partialCfg = new AutoMapper.MapperConfiguration(c =>
         {
             c.AddProfile<Sportify.Api.Mapping.ClassProfile>();
@@ -169,10 +172,9 @@ if (app.Environment.IsDevelopment())
             c.AddProfile<Sportify.Api.Mapping.DocumentProfile>();
             c.AddProfile<Sportify.Api.Mapping.PaymentProfile>();
             c.AddProfile<Sportify.Api.Mapping.AttendanceProfile>();
-            // Diğerlerini bitirdikçe buraya ekle
         });
 
-        partialCfg.AssertConfigurationIsValid(); // parametresiz
+        partialCfg.AssertConfigurationIsValid();
     }
     catch (AutoMapper.AutoMapperConfigurationException ex)
     {
