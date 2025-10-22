@@ -1,9 +1,9 @@
-﻿using System.Security.Claims;
-using System.Linq;
+﻿using System.Linq;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Event;
+using Sportify.Api.Security;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
@@ -16,25 +16,12 @@ namespace Sportify.Api.Controllers;
 public sealed class EventController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly IUserContext _userCtx;
 
-    public EventController(AppDbContext db) => _db = db;
-
-    private bool IsInRole(string role) => User.IsInRole(role);
-    private int? CurrentUserIdInt
+    public EventController(AppDbContext db, IUserContext userCtx)
     {
-        get
-        {
-            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("uid");
-            return int.TryParse(raw, out var id) ? id : (int?)null;
-        }
-    }
-    private Guid CurrentUserIdGuid
-    {
-        get
-        {
-            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-            return Guid.TryParse(raw, out var g) ? g : Guid.Empty;
-        }
+        _db = db;
+        _userCtx = userCtx;
     }
 
     // POST /api/Event
@@ -42,15 +29,13 @@ public sealed class EventController : ControllerBase
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<int>> Create(EventCreateDto dto, CancellationToken ct)
     {
-        if (IsInRole(RoleNames.Coach) && dto.ClassId.HasValue)
+        if (_userCtx.IsCoach(User) && dto.ClassId.HasValue)
         {
-            var classCoachId = await _db.Classes.Where(c => c.Id == dto.ClassId.Value)
-                                                .Select(c => c.CoachId)
-                                                .FirstOrDefaultAsync(ct);
-            if (classCoachId.HasValue && classCoachId.Value != CurrentUserIdGuid)
-                return Forbid();
+            var can = await _userCtx.CanAccessClassAsync(User, dto.ClassId.Value, ct);
+            if (!can) return Forbid();
         }
 
+        var createdBy = _userCtx.GetUserIdAsGuid(User);
         var ev = new Event
         {
             ClassId = dto.ClassId,
@@ -61,7 +46,7 @@ public sealed class EventController : ControllerBase
             Title = dto.Title,
             Description = dto.Description,
             Notes = dto.Notes,
-            CreatedBy = CurrentUserIdGuid,
+            CreatedBy = createdBy ?? Guid.Empty,
             CreatedAt = DateTime.UtcNow,
             IsActive = true
         };
@@ -136,7 +121,7 @@ public sealed class EventController : ControllerBase
         return Ok(dto);
     }
 
-    // GET /api/Event?from=XXXX-XX-XX&to=XXXX-XX-XX&classId=XX
+    // GET /api/Event?from=YYYY-MM-DD&to=YYYY-MM-DD&classId=XX
     [HttpGet]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<ActionResult<List<EventListDto>>> List(
@@ -151,10 +136,11 @@ public sealed class EventController : ControllerBase
             .Where(e => e.IsActive)
             .AsQueryable();
 
-        if (User.IsInRole(RoleNames.Coach))
+        if (_userCtx.IsCoach(User))
         {
-            var me = CurrentUserIdGuid;
-            q = q.Where(e => e.Class != null && e.Class.CoachId == me);
+            var coachId = _userCtx.GetUserIdAsGuid(User);
+            if (!coachId.HasValue) return Forbid();
+            q = q.Where(e => e.Class != null && e.Class.CoachId == coachId.Value);
         }
 
         if (classId.HasValue)
@@ -164,11 +150,11 @@ public sealed class EventController : ControllerBase
             else
                 q = q.Where(e => e.ClassId == classId.Value);
         }
+
         if (from.HasValue) q = q.Where(e => e.StartAt >= from.Value);
         if (to.HasValue) q = q.Where(e => e.StartAt < to.Value);
 
         var list = await q
-            .Where(q => q.IsActive)
             .OrderBy(e => e.StartAt)
             .Select(e => new EventListDto
             {
@@ -194,19 +180,16 @@ public sealed class EventController : ControllerBase
     {
         if (!dto.ClassId.HasValue) return BadRequest("ClassId is required");
 
-        if (IsInRole(RoleNames.Coach))
+        if (_userCtx.IsCoach(User))
         {
-            var classCoachId = await _db.Classes.Where(c => c.Id == dto.ClassId.Value)
-                                                .Select(c => c.CoachId)
-                                                .FirstOrDefaultAsync(ct);
-            if (classCoachId.HasValue && classCoachId.Value != CurrentUserIdGuid)
-                return Forbid();
+            var can = await _userCtx.CanAccessClassAsync(User, dto.ClassId.Value, ct);
+            if (!can) return Forbid();
         }
 
         var created = 0;
         var skipped = new List<DateTime>();
-
         var duration = dto.DurationMinutes ?? 60;
+        var creator = _userCtx.GetUserIdAsGuid(User) ?? Guid.Empty;
 
         for (var day = dto.StartDate; day <= dto.EndDate; day = day.AddDays(1))
         {
@@ -226,15 +209,15 @@ public sealed class EventController : ControllerBase
                 EndAt = start.AddMinutes(duration),
                 IsMandatory = dto.IsMandatory,
                 Title = string.IsNullOrWhiteSpace(dto.TitlePattern) ? "Training" : dto.TitlePattern,
-                CreatedBy = CurrentUserIdGuid,
+                CreatedBy = creator,
                 CreatedAt = DateTime.UtcNow,
                 IsActive = true
             };
+
             _db.Events.Add(e);
             await _db.SaveChangesAsync(ct);
             created++;
 
-            // Attendance seed: SADECE zorunlu etkinliklerde (ve sınıf bağlı)
             if (e.IsMandatory && e.ClassId.HasValue)
             {
                 var studentIds = await _db.Classes
@@ -262,7 +245,7 @@ public sealed class EventController : ControllerBase
         return Ok(new BulkGenerateResultDto { CreatedCount = created, Skipped = skipped });
     }
 
-    // DELETE /api/Event/5
+    // DELETE /api/Event/{id}
     [HttpDelete("{id:int}")]
     [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.Coach}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
@@ -272,8 +255,11 @@ public sealed class EventController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == id, ct);
         if (ev is null) return NotFound();
 
-        if (User.IsInRole(RoleNames.Coach) && ev.Class?.CoachId.HasValue == true && ev.Class!.CoachId!.Value != CurrentUserIdGuid)
-            return Forbid();
+        if (_userCtx.IsCoach(User) && ev.ClassId.HasValue)
+        {
+            var can = await _userCtx.CanAccessClassAsync(User, ev.ClassId.Value, ct);
+            if (!can) return Forbid();
+        }
 
         if (ev.IsActive)
         {
@@ -296,8 +282,19 @@ public sealed class EventController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == id, ct);
         if (ev is null) return NotFound();
 
-        if (User.IsInRole(RoleNames.Coach) && ev.Class?.CoachId.HasValue == true && ev.Class!.CoachId!.Value != CurrentUserIdGuid)
-            return Forbid();
+        if (_userCtx.IsCoach(User))
+        {
+            if (ev.ClassId.HasValue)
+            {
+                var canOld = await _userCtx.CanAccessClassAsync(User, ev.ClassId.Value, ct);
+                if (!canOld) return Forbid();
+            }
+            if (dto.ClassId.HasValue)
+            {
+                var canNew = await _userCtx.CanAccessClassAsync(User, dto.ClassId.Value, ct);
+                if (!canNew) return Forbid();
+            }
+        }
 
         ev.ClassId = dto.ClassId;
         ev.Type = dto.Type;
@@ -311,5 +308,4 @@ public sealed class EventController : ControllerBase
         await _db.SaveChangesAsync(ct);
         return NoContent();
     }
-
 }

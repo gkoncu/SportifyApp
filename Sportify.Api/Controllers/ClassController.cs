@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Class;
+using Sportify.Api.Security;
 using Sportify.Infrastructure.Auth;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
 
 namespace Sportify.Api.Controllers;
@@ -18,24 +18,26 @@ public sealed class ClassController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
+    private readonly IUserContext _userCtx;
 
-    public ClassController(AppDbContext db, IMapper mapper)
+    public ClassController(AppDbContext db, IMapper mapper, IUserContext userCtx)
     {
         _db = db;
         _mapper = mapper;
+        _userCtx = userCtx;
     }
 
     [HttpGet]
     [Authorize(Policy = Policies.AdminOrCoach)]
     public async Task<ActionResult<List<ClassListDto>>> Get(CancellationToken ct)
     {
-        var q = _db.Classes.AsNoTracking();
+        var q = _db.Classes.AsNoTracking().AsQueryable();
 
-        if (User.IsCoach())
+        if (_userCtx.IsCoach(User))
         {
-            var me = User.GetUserId();
-            if (me is null) return Forbid();
-            q = q.Where(c => c.CoachId == me);
+            var me = _userCtx.GetUserIdAsGuid(User);
+            if (!me.HasValue) return Forbid();
+            q = q.Where(c => c.CoachId == me.Value);
         }
 
         var list = await q
@@ -52,11 +54,11 @@ public sealed class ClassController : ControllerBase
     {
         var q = _db.Classes.AsNoTracking().Where(c => c.Id == id);
 
-        if (User.IsCoach())
+        if (_userCtx.IsCoach(User))
         {
-            var me = User.GetUserId();
-            if (me is null) return Forbid();
-            q = q.Where(c => c.CoachId == me);
+            var me = _userCtx.GetUserIdAsGuid(User);
+            if (!me.HasValue) return Forbid();
+            q = q.Where(c => c.CoachId == me.Value);
         }
 
         var dto = await q
@@ -68,6 +70,7 @@ public sealed class ClassController : ControllerBase
     }
 
     [HttpGet("by-coach/{coachId:guid}")]
+    [Authorize(Roles = RoleNames.Admin)]
     public async Task<ActionResult<List<ClassListDto>>> GetByCoach(Guid coachId, CancellationToken ct)
     {
         var list = await _db.Classes
@@ -100,11 +103,9 @@ public sealed class ClassController : ControllerBase
     {
         var entity = _mapper.Map<Sportify.Domain.Entities.ClassEntity>(dto);
 
-        bool isNameUnique = !await _db.Classes.AnyAsync(c => c.Name == entity.Name, ct);
+        var isNameUnique = !await _db.Classes.AnyAsync(c => c.Name == entity.Name, ct);
         if (!isNameUnique)
-        {
             return BadRequest(new { error = "Aynı isimde bir sınıf zaten mevcut." });
-        }
 
         _db.Classes.Add(entity);
         await _db.SaveChangesAsync(ct);
@@ -119,6 +120,11 @@ public sealed class ClassController : ControllerBase
 
         var entity = await _db.Classes.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
+
+        var nameTaken = await _db.Classes
+            .AnyAsync(c => c.Id != id && c.Name == dto.Name, ct);
+        if (nameTaken)
+            return BadRequest(new { error = "Aynı isimde bir sınıf zaten mevcut." });
 
         _mapper.Map(dto, entity);
         await _db.SaveChangesAsync(ct);

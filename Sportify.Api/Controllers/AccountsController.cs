@@ -4,10 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Account;
 using Sportify.Api.Identity;
-using Sportify.Domain.Entities;
-using Sportify.Infrastructure.Auth;
+using Sportify.Api.Security;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Infrastructure.Security;
 using Sportify.Shared.Constants;
 using System.Security.Claims;
 
@@ -21,22 +19,27 @@ public sealed class AccountsController : ControllerBase
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole<Guid>> _roleManager;
     private readonly AppDbContext _db;
+    private readonly IUserContext _userCtx;
 
-    private Guid? MeId => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
-    private bool IsAdmin => User.IsInRole(RoleNames.Admin);
-
-    public AccountsController(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole<Guid>> roleManager, AppDbContext db)
+    public AccountsController(
+        UserManager<ApplicationUser> userManager,
+        RoleManager<IdentityRole<Guid>> roleManager,
+        AppDbContext db,
+        IUserContext userCtx)
     {
         _userManager = userManager;
         _roleManager = roleManager;
         _db = db;
+        _userCtx = userCtx;
     }
 
     [HttpGet("me")]
     public async Task<ActionResult<AccountProfileDto>> Me(CancellationToken ct)
     {
-        if (MeId is null) return Unauthorized();
-        var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == MeId, ct);
+        var meId = _userCtx.GetUserIdAsGuid(User);
+        if (!meId.HasValue) return Unauthorized();
+
+        var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == meId.Value, ct);
         if (u is null) return NotFound();
 
         var rs = await _userManager.GetRolesAsync(u);
@@ -56,7 +59,11 @@ public sealed class AccountsController : ControllerBase
     [Authorize(Roles = RoleNames.Admin + "," + RoleNames.Coach)]
     public async Task<ActionResult<AccountProfileDto>> Get(Guid id, CancellationToken ct)
     {
-        if (!IsAdmin && MeId != id) return Forbid();
+        if (!_userCtx.IsAdmin(User))
+        {
+            var meId = _userCtx.GetUserIdAsGuid(User);
+            if (!meId.HasValue || meId.Value != id) return Forbid();
+        }
 
         var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (u is null) return NotFound();
@@ -80,11 +87,11 @@ public sealed class AccountsController : ControllerBase
         List<ApplicationUser> users;
         if (!string.IsNullOrWhiteSpace(role))
         {
-            users = (await _userManager.GetUsersInRoleAsync(role.Trim().ToLower()))!.ToList();
+            users = (await _userManager.GetUsersInRoleAsync(role.Trim()))!.ToList();
         }
         else
         {
-            users = _userManager.Users.ToList();
+            users = await _userManager.Users.ToListAsync(ct);
         }
 
         var list = users
@@ -102,27 +109,6 @@ public sealed class AccountsController : ControllerBase
         return Ok(list);
     }
 
-    //[HttpPut("{id:guid}/profile")]
-    //[Authorize(Policy = Policies.AdminOrCoach)]
-    //public async Task<IActionResult> UpdateProfile(Guid id, [FromBody] UpdateAccountProfileRequest req, CancellationToken ct)
-    //{
-    //    if (!ModelState.IsValid) return ValidationProblem(ModelState);
-    //    if (!IsAdmin && MeId != id) return Forbid();
-
-    //    var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
-    //    if (u is null) return NotFound();
-
-    //    u.FirstName = req.FirstName;
-    //    u.LastName = req.LastName;
-    //    if (req.PhoneNumber is not null) u.PhoneNumber = req.PhoneNumber;
-    //    if (!string.IsNullOrWhiteSpace(req.PhotoUrl)) u.PhotoUrl = req.PhotoUrl;
-
-    //    var res = await _userManager.UpdateAsync(u);
-    //    if (!res.Succeeded) return BadRequest(res.Errors);
-
-    //    return NoContent();
-    //}
-
     [HttpPut("profile")]
     [HttpPut("profile/{id:int}")]
     [Authorize]
@@ -136,35 +122,33 @@ public sealed class AccountsController : ControllerBase
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
-        int? targetId = id;
+        int? targetStudentId = id;
 
-        if (!targetId.HasValue)
+        if (!targetStudentId.HasValue)
         {
-            var nameId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (!int.TryParse(nameId, out var selfId))
-                return Unauthorized();
-            targetId = selfId;
+            var sid = await _userCtx.GetCurrentStudentIdAsync(User, ct);
+            if (!sid.HasValue) return Forbid();
+            targetStudentId = sid.Value;
         }
         else
         {
-            if (!(User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Coach)))
+            if (!(_userCtx.IsAdmin(User) || _userCtx.IsCoach(User)))
                 return Forbid();
+
+            if (_userCtx.IsCoach(User))
+            {
+                var can = await _userCtx.CanAccessStudentAsync(User, targetStudentId.Value, ct);
+                if (!can) return Forbid();
+            }
         }
 
-        var user = await db.Students
-            .Include(u => u.Class)
-            .FirstOrDefaultAsync(u => u.Id == targetId.Value, ct);
-        if (user is null) return NotFound();
+        var student = await db.Students
+            .Include(s => s.Class)
+            .FirstOrDefaultAsync(s => s.Id == targetStudentId.Value, ct);
 
-        if (User.IsCoach() && id.HasValue)
-        {
-            var me = User.GetUserId();
-            if (me is null || user.Class == null || user.Class.CoachId != me)
-                return Forbid();
-        }
+        if (student is null) return NotFound();
 
-        mapper.Map(dto, user);
-
+        mapper.Map(dto, student);
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
@@ -173,7 +157,7 @@ public sealed class AccountsController : ControllerBase
     [Authorize(Roles = RoleNames.Admin)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var me = User.GetUserId();
+        var me = _userCtx.GetUserIdAsGuid(User);
         if (me.HasValue && me.Value == id)
             return BadRequest(new { error = "Kendi admin hesabınızı silemezsiniz." });
 
@@ -210,5 +194,4 @@ public sealed class AccountsController : ControllerBase
 
         return NoContent();
     }
-
 }

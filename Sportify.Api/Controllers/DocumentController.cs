@@ -4,9 +4,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Document;
+using Sportify.Api.Security;
 using Sportify.Infrastructure.Persistence;
-using Sportify.Shared.Constants;
-using System.Security.Claims;
 
 namespace Sportify.Api.Controllers;
 
@@ -18,58 +17,14 @@ public sealed class DocumentController : ControllerBase
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
     private readonly IWebHostEnvironment _env;
+    private readonly IUserContext _userCtx;
 
-    public DocumentController(AppDbContext db, IMapper mapper, IWebHostEnvironment env)
+    public DocumentController(AppDbContext db, IMapper mapper, IWebHostEnvironment env, IUserContext userCtx)
     {
         _db = db;
         _mapper = mapper;
         _env = env;
-    }
-
-    private bool IsInRole(string role) => User.IsInRole(role);
-
-    private int? CurrentUserIdInt
-    {
-        get
-        {
-            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("uid");
-            return int.TryParse(raw, out var id) ? id : (int?)null;
-        }
-    }
-
-    private Guid CurrentUserIdGuid
-    {
-        get
-        {
-            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-            return Guid.TryParse(raw, out var g) ? g : Guid.Empty;
-        }
-    }
-
-    private async Task<bool> CanAccessStudentAsync(int studentId, CancellationToken ct)
-    {
-        if (IsInRole(RoleNames.Admin)) return true;
-
-        if (IsInRole(RoleNames.Student))
-            return CurrentUserIdInt.HasValue && CurrentUserIdInt.Value == studentId;
-
-        if (IsInRole(RoleNames.Coach))
-        {
-            var coachId = CurrentUserIdGuid;
-            if (coachId == Guid.Empty) return false;
-
-            var clsId = await _db.Students.AsNoTracking()
-                                       .Where(u => u.Id == studentId)
-                                       .Select(u => u.ClassId)
-                                       .FirstOrDefaultAsync(ct);
-
-            if (!clsId.HasValue) return false;
-
-            return await _db.Classes.AsNoTracking()
-                                    .AnyAsync(c => c.Id == clsId.Value && c.CoachId == coachId, ct);
-        }
-
-        return false;
+        _userCtx = userCtx;
     }
 
     // GET /api/Document
@@ -78,25 +33,21 @@ public sealed class DocumentController : ControllerBase
     {
         IQueryable<Domain.Entities.Document> q = _db.Documents.AsNoTracking();
 
-        if (IsInRole(RoleNames.Admin))
+        if (_userCtx.IsAdmin(User))
         {
         }
-        else if (IsInRole(RoleNames.Student))
+        else if (_userCtx.IsStudent(User))
         {
-            var me = CurrentUserIdInt;
-            if (!me.HasValue) return Forbid();
-            q = q.Where(d => d.StudentId == me.Value);
+            var sid = await _userCtx.GetCurrentStudentIdAsync(User, ct);
+            if (!sid.HasValue) return Forbid();
+            q = q.Where(d => d.StudentId == sid.Value);
         }
-        else if (IsInRole(RoleNames.Coach))
+        else if (_userCtx.IsCoach(User))
         {
-            var me = CurrentUserIdGuid;
-            if (me == Guid.Empty) return Forbid();
+            var coachId = _userCtx.GetUserIdAsGuid(User);
+            if (!coachId.HasValue) return Forbid();
 
-            q = from d in _db.Documents.AsNoTracking()
-                join u in _db.Students.AsNoTracking() on d.StudentId equals u.Id
-                join c in _db.Classes.AsNoTracking() on u.ClassId equals c.Id
-                where c.CoachId == me
-                select d;
+            q = _userCtx.FilterByCoach(q, d => d.StudentId, coachId.Value);
         }
         else
         {
@@ -117,7 +68,8 @@ public sealed class DocumentController : ControllerBase
         var entity = await _db.Documents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
-        if (!await CanAccessStudentAsync(entity.StudentId, ct)) return Forbid();
+        if (!await _userCtx.CanAccessStudentAsync(User, entity.StudentId, ct))
+            return Forbid();
 
         var dto = _mapper.Map<DocumentDetailDto>(entity);
         return Ok(dto);
@@ -128,7 +80,8 @@ public sealed class DocumentController : ControllerBase
     [Authorize]
     public async Task<ActionResult<DocumentDetailDto>> Create(DocumentCreateDto input, CancellationToken ct)
     {
-        if (!await CanAccessStudentAsync(input.UserId, ct)) return Forbid();
+        if (!await _userCtx.CanAccessStudentAsync(User, input.UserId, ct))
+            return Forbid();
 
         var entity = _mapper.Map<Domain.Entities.Document>(input);
         _db.Documents.Add(entity);
@@ -148,8 +101,11 @@ public sealed class DocumentController : ControllerBase
         var entity = await _db.Documents.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
-        if (!await CanAccessStudentAsync(entity.StudentId, ct)) return Forbid();
-        if (input.UserId != entity.StudentId) return BadRequest("UserId değiştirilemez.");
+        if (!await _userCtx.CanAccessStudentAsync(User, entity.StudentId, ct))
+            return Forbid();
+
+        if (input.UserId != entity.StudentId)
+            return BadRequest("UserId değiştirilemez.");
 
         _mapper.Map(input, entity);
         await _db.SaveChangesAsync(ct);
@@ -164,7 +120,8 @@ public sealed class DocumentController : ControllerBase
         var entity = await _db.Documents.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return NotFound();
 
-        if (!await CanAccessStudentAsync(entity.StudentId, ct)) return Forbid();
+        if (!await _userCtx.CanAccessStudentAsync(User, entity.StudentId, ct))
+            return Forbid();
 
         _db.Documents.Remove(entity);
         await _db.SaveChangesAsync(ct);
@@ -180,19 +137,20 @@ public sealed class DocumentController : ControllerBase
         if (input.File is null || input.File.Length == 0)
             return BadRequest("Dosya boş.");
 
-        if (!await CanAccessStudentAsync(input.UserId, ct)) return Forbid();
+        if (!await _userCtx.CanAccessStudentAsync(User, input.UserId, ct))
+            return Forbid();
 
         var root = _env.WebRootPath ?? _env.ContentRootPath;
-        var uploadDir = Path.Combine(root, "uploads", "documents");
+        var uploadDir = Path.Combine(root, "uploads", "documents", input.UserId.ToString());
         Directory.CreateDirectory(uploadDir);
 
-        var safeName = $"{Guid.NewGuid()}_{Path.GetFileName(input.File.FileName)}";
+        var safeName = $"{Guid.NewGuid():N}_{Path.GetFileName(input.File.FileName)}";
         var physicalPath = Path.Combine(uploadDir, safeName);
 
         await using (var fs = System.IO.File.Create(physicalPath))
             await input.File.CopyToAsync(fs, ct);
 
-        var relativePath = $"/uploads/documents/{safeName}";
+        var relativePath = $"/uploads/documents/{input.UserId}/{safeName}";
 
         var entity = new Domain.Entities.Document
         {
