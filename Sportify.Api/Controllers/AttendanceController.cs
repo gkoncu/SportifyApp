@@ -1,10 +1,10 @@
-﻿using System.Security.Claims;
-using System.Linq;
+﻿using System.Linq;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Api.DTOs.Attendance;
+using Sportify.Api.Security;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
 using AttendanceEntity = Sportify.Domain.Entities.Attendance;
@@ -18,22 +18,13 @@ public sealed class AttendanceController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
+    private readonly IUserContext _userCtx;
 
-    public AttendanceController(AppDbContext db, IMapper mapper)
+    public AttendanceController(AppDbContext db, IMapper mapper, IUserContext userCtx)
     {
         _db = db;
         _mapper = mapper;
-    }
-
-    private bool IsInRole(string role) => User.IsInRole(role);
-
-    private Guid CurrentUserIdGuid
-    {
-        get
-        {
-            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-            return Guid.TryParse(raw, out var g) ? g : Guid.Empty;
-        }
+        _userCtx = userCtx;
     }
 
     // GET /api/Attendance/event/{eventId}
@@ -46,8 +37,12 @@ public sealed class AttendanceController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null) return NotFound();
 
-        if (IsInRole(RoleNames.Coach) && ev.ClassId.HasValue && ev.Class?.CoachId != CurrentUserIdGuid)
-            return Forbid();
+        if (_userCtx.IsCoach(User) && ev.ClassId.HasValue)
+        {
+            var coachId = _userCtx.GetUserIdAsGuid(User);
+            if (!coachId.HasValue || ev.Class?.CoachId != coachId.Value)
+                return Forbid();
+        }
 
         var students = await _db.Classes
             .Where(c => c.Id == ev.ClassId)
@@ -62,8 +57,7 @@ public sealed class AttendanceController : ControllerBase
         var attMap = existing.ToDictionary(a => a.StudentId);
 
         var now = DateTime.UtcNow;
-        var recorder = CurrentUserIdGuid == Guid.Empty ? (Guid?)null : CurrentUserIdGuid;
-
+        var recorder = _userCtx.GetUserIdAsGuid(User);
         var missingIds = students.Select(s => s.Id)
                                  .Where(id => !attMap.ContainsKey(id))
                                  .ToList();
@@ -117,17 +111,17 @@ public sealed class AttendanceController : ControllerBase
     public async Task<ActionResult<List<StudentAttendanceDto>>> GetByStudent(
         int studentId, DateTime? from, DateTime? to, CancellationToken ct)
     {
+        if (_userCtx.IsCoach(User))
+        {
+            var can = await _userCtx.CanAccessStudentAsync(User, studentId, ct);
+            if (!can) return Forbid();
+        }
+
         var q = _db.Attendances
             .AsNoTracking()
             .Where(a => a.StudentId == studentId)
             .Include(a => a.Event)!.ThenInclude(e => e.Class)
             .AsQueryable();
-
-        if (User.IsInRole(RoleNames.Coach))
-        {
-            var me = CurrentUserIdGuid;
-            q = q.Where(a => a.Event!.Class != null && a.Event.Class.CoachId == me);
-        }
 
         if (from.HasValue) q = q.Where(a => a.Event!.StartAt >= from.Value);
         if (to.HasValue) q = q.Where(a => a.Event!.StartAt < to.Value);
@@ -161,10 +155,15 @@ public sealed class AttendanceController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null) return NotFound();
 
-        if (IsInRole(RoleNames.Coach) && ev.ClassId.HasValue && ev.Class?.CoachId != CurrentUserIdGuid)
-            return Forbid();
+        if (_userCtx.IsCoach(User) && ev.ClassId.HasValue)
+        {
+            var coachId = _userCtx.GetUserIdAsGuid(User);
+            if (!coachId.HasValue || ev.Class?.CoachId != coachId.Value)
+                return Forbid();
+        }
 
         var now = DateTime.UtcNow;
+        var actor = _userCtx.GetUserIdAsGuid(User);
 
         var existing = await _db.Attendances
             .Where(a => a.EventId == eventId)
@@ -198,11 +197,11 @@ public sealed class AttendanceController : ControllerBase
 
             entity.Status = newStatus;
             entity.Note = string.IsNullOrWhiteSpace(item.Note) ? null : item.Note.Trim();
-            entity.RecordedBy = CurrentUserIdGuid;
+            entity.RecordedBy = actor;
             entity.RecordedAt = now;
 
             Serilog.Log.Information("Attendance change E:{EventId} S:{StudentId} {Old}->{New} by {User} at {AtUtc}",
-                eventId, entity.StudentId, oldStatus, newStatus, CurrentUserIdGuid, now);
+                eventId, entity.StudentId, oldStatus, newStatus, actor, now);
         }
 
         try
@@ -215,7 +214,6 @@ public sealed class AttendanceController : ControllerBase
             return Conflict(new { Message = "Concurrency conflict. Please refresh and retry." });
         }
     }
-
 
     // PATCH /api/Attendance/{attendanceId}
     [HttpPatch("{attendanceId:int}")]
@@ -231,8 +229,13 @@ public sealed class AttendanceController : ControllerBase
         if (entity is null) return NotFound();
 
         var ev = entity.Event!;
-        if (IsInRole(RoleNames.Coach) && ev.ClassId.HasValue && ev.Class?.CoachId != CurrentUserIdGuid)
-            return Forbid();
+
+        if (_userCtx.IsCoach(User) && ev.ClassId.HasValue)
+        {
+            var coachId = _userCtx.GetUserIdAsGuid(User);
+            if (!coachId.HasValue || ev.Class?.CoachId != coachId.Value)
+                return Forbid();
+        }
 
         if (dto.RowVersion is null || dto.RowVersion.Length == 0)
             return BadRequest(new { Message = "RowVersion is required." });
@@ -240,8 +243,8 @@ public sealed class AttendanceController : ControllerBase
         _db.Entry(entity).Property(x => x.RowVersion).OriginalValue = dto.RowVersion;
 
         var now = DateTime.UtcNow;
+        var actor = _userCtx.GetUserIdAsGuid(User);
         var oldStatus = entity.Status;
-        var newStatus = dto.Status ?? oldStatus;
 
         if (dto.Status.HasValue)
             entity.Status = dto.Status.Value;
@@ -249,7 +252,7 @@ public sealed class AttendanceController : ControllerBase
         if (dto.Note != null)
             entity.Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim();
 
-        entity.RecordedBy = CurrentUserIdGuid;
+        entity.RecordedBy = actor;
         entity.RecordedAt = now;
         entity.EventDateUtcSnapshot = ev.StartAt;
         entity.ClassIdSnapshot = ev.ClassId;
@@ -259,7 +262,7 @@ public sealed class AttendanceController : ControllerBase
             await _db.SaveChangesAsync(ct);
 
             Serilog.Log.Information("Attendance patch E:{EventId} A:{AttendanceId} {Old}->{New} by {User} at {AtUtc}",
-                ev.Id, entity.Id, oldStatus, entity.Status, CurrentUserIdGuid, now);
+                ev.Id, entity.Id, oldStatus, entity.Status, actor, now);
 
             return NoContent();
         }
@@ -268,5 +271,4 @@ public sealed class AttendanceController : ControllerBase
             return Conflict(new { Message = "Concurrency conflict. Please refresh and retry." });
         }
     }
-
 }
