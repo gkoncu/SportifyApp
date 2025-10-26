@@ -25,6 +25,10 @@ namespace Sportify.Api.DTOs.Auth
 
         [Required]
         public string Role { get; set; } = "";
+        [Required]
+        public string? FirstName { get; set; }
+        [Required]
+        public string? LastName { get; set; }
     }
     public sealed class RegisterResult
     {

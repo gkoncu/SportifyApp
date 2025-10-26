@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using Sportify.Api.DTOs.Auth;
 using Sportify.Api.Identity;
 using Sportify.Infrastructure.Auth;
+using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -15,8 +16,24 @@ namespace Sportify.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class AuthController(UserManager<ApplicationUser> _userManager, IConfiguration _config) : ControllerBase
+    public class AuthController : ControllerBase
     {
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly RoleManager<IdentityRole<Guid>> _roleManager;
+        private readonly IConfiguration _config;
+        private readonly AppDbContext _db;
+
+        public AuthController(
+            UserManager<ApplicationUser> userManager,
+            RoleManager<IdentityRole<Guid>> roleManager,
+            IConfiguration config,
+            AppDbContext db)
+        {
+            _userManager = userManager;
+            _roleManager = roleManager;
+            _config = config;
+            _db = db;
+        }
 
         [HttpPost("register")]
         [Authorize(Policy = Policies.AdminOrCoach)]
@@ -25,7 +42,6 @@ namespace Sportify.Api.Controllers
             if (!ModelState.IsValid)
                 return ValidationProblem(ModelState);
 
-            var callerIsAdmin = User.IsInRole(RoleNames.Admin);
             var callerIsCoach = User.IsInRole(RoleNames.Coach);
 
             var targetRole = (request.Role ?? "").Trim().ToLower();
@@ -35,9 +51,12 @@ namespace Sportify.Api.Controllers
             if (callerIsCoach && targetRole is not RoleNames.Student)
                 return Forbid();
 
-            var phoneExists = await _userManager.Users.AnyAsync(u => u.PhoneNumber == request.PhoneNumber, ct);
-            if (phoneExists)
-                return Conflict(new { error = "Bu telefon numarası zaten kayıtlı." });
+            if (!string.IsNullOrWhiteSpace(request.PhoneNumber))
+            {
+                var phoneExists = await _userManager.Users.AnyAsync(u => u.PhoneNumber == request.PhoneNumber, ct);
+                if (phoneExists)
+                    return Conflict(new { error = "Bu telefon numarası zaten kayıtlı." });
+            }
 
             var user = new ApplicationUser
             {
@@ -45,8 +64,11 @@ namespace Sportify.Api.Controllers
                 Email = request.Email,
                 PhoneNumber = request.PhoneNumber,
                 UserName = request.Email,
+                FirstName = request.FirstName ?? "",
+                LastName = request.LastName ?? "",
                 EmailConfirmed = false,
-                PhoneNumberConfirmed = false
+                PhoneNumberConfirmed = false,
+                PhotoUrl = null
             };
 
             var createRes = await _userManager.CreateAsync(user, request.Password);
@@ -60,6 +82,25 @@ namespace Sportify.Api.Controllers
                 return BadRequest(new { error = string.Join("; ", roleRes.Errors.Select(e => e.Description)) });
             }
 
+            if (targetRole == RoleNames.Student)
+            {
+                var student = new Domain.Entities.Student
+                {
+                    AspNetUserId = user.Id.ToString(),
+                    FirstName = user.FirstName ?? "",
+                    LastName = user.LastName ?? "",
+                    Team = null,
+                    Branch = null,
+                    Tckn = null,
+                    DateOfBirth = null,
+                    ClassId = null,
+                    IsActive = true
+                };
+
+                _db.Students.Add(student);
+                await _db.SaveChangesAsync(ct);
+            }
+
             return Created(string.Empty, new RegisterResult
             {
                 Id = user.Id,
@@ -70,13 +111,14 @@ namespace Sportify.Api.Controllers
             });
         }
 
-
-
         [HttpPost("login")]
+        [AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            ApplicationUser? user;
+            if (string.IsNullOrWhiteSpace(request.EmailOrPhone) || string.IsNullOrWhiteSpace(request.Password))
+                return Unauthorized("Geçersiz giriş bilgisi");
 
+            ApplicationUser? user;
             if (request.EmailOrPhone.Contains('@'))
             {
                 user = await _userManager.FindByEmailAsync(request.EmailOrPhone);
@@ -90,14 +132,22 @@ namespace Sportify.Api.Controllers
                 return Unauthorized("Geçersiz giriş bilgisi");
 
             var tokenHandler = new JwtSecurityTokenHandler();
-            var key = Encoding.UTF8.GetBytes(_config["Jwt:Key"]!);
+            var keyStr = _config["Jwt:Key"];
+            var issuer = _config["Jwt:Issuer"];
+            var audience = _config["Jwt:Audience"];
+            var expiresInMinutes = _config["Jwt:ExpiresInMinutes"];
+
+            if (string.IsNullOrWhiteSpace(keyStr) || string.IsNullOrWhiteSpace(expiresInMinutes))
+                return StatusCode(500, "JWT yapılandırması eksik (Jwt:Key / Jwt:ExpiresInMinutes).");
+
+            var key = Encoding.UTF8.GetBytes(keyStr);
 
             var claims = new List<Claim>
-    {
-        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-        new Claim(ClaimTypes.Email, user.Email ?? ""),
-        new Claim(ClaimTypes.MobilePhone, user.PhoneNumber ?? "")
-    };
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new Claim(ClaimTypes.Email, user.Email ?? ""),
+                new Claim(ClaimTypes.MobilePhone, user.PhoneNumber ?? "")
+            };
 
             var roles = await _userManager.GetRolesAsync(user);
             claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
@@ -105,11 +155,11 @@ namespace Sportify.Api.Controllers
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(claims),
-                Expires = DateTime.UtcNow.AddMinutes(int.Parse(_config["Jwt:ExpiresInMinutes"]!)),
+                Expires = DateTime.UtcNow.AddMinutes(int.Parse(expiresInMinutes)),
                 SigningCredentials = new SigningCredentials(
                     new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature),
-                Issuer = _config["Jwt:Issuer"],
-                Audience = _config["Jwt:Audience"]
+                Issuer = string.IsNullOrWhiteSpace(issuer) ? null : issuer,
+                Audience = string.IsNullOrWhiteSpace(audience) ? null : audience
             };
 
             var token = tokenHandler.CreateToken(tokenDescriptor);
@@ -120,8 +170,5 @@ namespace Sportify.Api.Controllers
                 ExpiresAt = tokenDescriptor.Expires!.Value
             });
         }
-
-
-
     }
 }
