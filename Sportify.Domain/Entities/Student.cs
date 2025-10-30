@@ -43,5 +43,9 @@ namespace Sportify.Domain.Entities
         public ICollection<Attendance> Attendances { get; set; } = new List<Attendance>();
         public ICollection<Progress> ProgressList { get; set; } = new List<Progress>();
 
+        [NotMapped] public string? Username { get; set; }
+        [NotMapped] public string? Email { get; set; }
+        [NotMapped] public string? Role { get; set; }
+
     }
 }

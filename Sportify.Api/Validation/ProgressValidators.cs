@@ -7,7 +7,7 @@ public sealed class ProgressCreateDtoValidator : AbstractValidator<ProgressCreat
 {
     public ProgressCreateDtoValidator()
     {
-        RuleFor(x => x.UserId).GreaterThan(0);
+        RuleFor(x => x.StudentId).GreaterThan(0);
         RuleFor(x => x.Date).NotEmpty();
         RuleFor(x => x.Title).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Notes).MaximumLength(4000).When(x => x.Notes != null);
@@ -20,7 +20,7 @@ public sealed class ProgressUpdateDtoValidator : AbstractValidator<ProgressUpdat
     public ProgressUpdateDtoValidator()
     {
         RuleFor(x => x.Id).GreaterThan(0);
-        RuleFor(x => x.UserId).GreaterThan(0);
+        RuleFor(x => x.StudentId).GreaterThan(0);
         RuleFor(x => x.Date).NotEmpty();
         RuleFor(x => x.Title).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Notes).MaximumLength(4000).When(x => x.Notes != null);

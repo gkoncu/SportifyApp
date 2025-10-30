@@ -96,7 +96,7 @@ namespace Sportify.Api.Controllers
                 u.Phone,
                 u.Address,
                 u.Team,
-                u.StudentAge,
+                u.Age,
                 u.FatherName,
                 u.FatherPhone,
                 u.FatherEmail,
@@ -175,7 +175,7 @@ namespace Sportify.Api.Controllers
             var docs = await _dbContext.Documents.Where(d => d.StudentId == id).ToListAsync(ct);
             if (docs.Count > 0) _dbContext.Documents.RemoveRange(docs);
 
-            var prog = await _dbContext.Progresses.Where(p => p.UserId == id).ToListAsync(ct);
+            var prog = await _dbContext.Progresses.Where(p => p.StudentId == id).ToListAsync(ct);
             if (prog.Count > 0) _dbContext.Progresses.RemoveRange(prog);
 
             _dbContext.Students.Remove(user);

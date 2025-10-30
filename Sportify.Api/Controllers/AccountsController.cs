@@ -7,7 +7,6 @@ using Sportify.Api.Identity;
 using Sportify.Api.Security;
 using Sportify.Infrastructure.Persistence;
 using Sportify.Shared.Constants;
-using System.Security.Claims;
 
 namespace Sportify.Api.Controllers;
 
@@ -59,11 +58,11 @@ public sealed class AccountsController : ControllerBase
     [Authorize(Roles = RoleNames.Admin + "," + RoleNames.Coach)]
     public async Task<ActionResult<AccountProfileDto>> Get(Guid id, CancellationToken ct)
     {
-        if (!_userCtx.IsAdmin(User))
-        {
-            var meId = _userCtx.GetUserIdAsGuid(User);
-            if (!meId.HasValue || meId.Value != id) return Forbid();
-        }
+        var isAdmin = _userCtx.IsAdmin(User);
+        var meId = _userCtx.GetUserIdAsGuid(User);
+
+        if (!isAdmin && (!meId.HasValue || meId.Value != id))
+            return Forbid();
 
         var u = await _userManager.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (u is null) return NotFound();
@@ -87,7 +86,7 @@ public sealed class AccountsController : ControllerBase
         List<ApplicationUser> users;
         if (!string.IsNullOrWhiteSpace(role))
         {
-            users = (await _userManager.GetUsersInRoleAsync(role.Trim()))!.ToList();
+            users = (await _userManager.GetUsersInRoleAsync(role.Trim().ToLower()))!.ToList();
         }
         else
         {
@@ -101,7 +100,7 @@ public sealed class AccountsController : ControllerBase
                 Username = u.UserName ?? "",
                 Email = u.Email ?? "",
                 PhoneNumber = u.PhoneNumber,
-                PhotoUrl = null
+                PhotoUrl = u.PhotoUrl
             })
             .OrderBy(u => u.Username)
             .ToList();
@@ -122,31 +121,31 @@ public sealed class AccountsController : ControllerBase
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
-        int? targetStudentId = id;
+        int? targetId = id;
 
-        if (!targetStudentId.HasValue)
+        if (!targetId.HasValue)
         {
             var sid = await _userCtx.GetCurrentStudentIdAsync(User, ct);
-            if (!sid.HasValue) return Forbid();
-            targetStudentId = sid.Value;
+            if (!sid.HasValue) return Unauthorized();
+            targetId = sid.Value;
         }
         else
         {
             if (!(_userCtx.IsAdmin(User) || _userCtx.IsCoach(User)))
                 return Forbid();
-
-            if (_userCtx.IsCoach(User))
-            {
-                var can = await _userCtx.CanAccessStudentAsync(User, targetStudentId.Value, ct);
-                if (!can) return Forbid();
-            }
         }
 
         var student = await db.Students
             .Include(s => s.Class)
-            .FirstOrDefaultAsync(s => s.Id == targetStudentId.Value, ct);
-
+            .FirstOrDefaultAsync(s => s.Id == targetId.Value, ct);
         if (student is null) return NotFound();
+
+        if (_userCtx.IsCoach(User) && id.HasValue)
+        {
+            var coachId = _userCtx.GetUserIdAsGuid(User);
+            if (!coachId.HasValue || student.Class == null || student.Class.CoachId != coachId.Value)
+                return Forbid();
+        }
 
         mapper.Map(dto, student);
         await db.SaveChangesAsync(ct);
