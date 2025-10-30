@@ -80,7 +80,7 @@ public sealed class UsersController : ControllerBase
             Address = u.Address,
             Team = u.Team,
             StudentName = u.FullName,
-            StudentAge = u.StudentAge,
+            StudentAge = (int)u.Age,
             FatherName = u.FatherName,
             FatherPhone = u.FatherPhone,
             FatherEmail = u.FatherEmail,
@@ -119,8 +119,6 @@ public sealed class UsersController : ControllerBase
         var fullName = u.FullName;
         if (string.IsNullOrWhiteSpace(fullName))
             return BadRequest(new { error = "FirstName/LastName zorunlu." });
-
-        u.StudentAge = req.StudentAge;
 
         u.Team = req.Team ?? u.Team;
         u.Address = req.Address ?? u.Address;

@@ -2,7 +2,7 @@
 using Sportify.Api.DTOs.Document;
 using Sportify.Domain.Entities;
 
-namespace Sportify.Api.Profiles
+namespace Sportify.Api.Mapping
 {
     public sealed class DocumentProfile : Profile
     {
