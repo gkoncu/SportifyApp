@@ -12,7 +12,7 @@ using Sportify.Infrastructure.Persistence;
 namespace Sportify.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20251030164040_Initial_Reset")]
+    [Migration("20251030174246_Initial_Reset")]
     partial class Initial_Reset
     {
         /// <inheritdoc />
@@ -430,7 +430,7 @@ namespace Sportify.Infrastructure.Migrations
                     b.Property<int?>("Age")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("int")
-                        .HasComputedColumnSql("\r\nCASE \r\n  WHEN [DateOfBirth] IS NULL THEN NULL\r\n  ELSE DATEDIFF(year, [DateOfBirth], GETUTCDATE())\r\n       - CASE WHEN DATEADD(year, DATEDIFF(year, [DateOfBirth], GETUTCDATE()), [DateOfBirth]) > GETUTCDATE() THEN 1 ELSE 0 END\r\nEND", true);
+                        .HasComputedColumnSql("\r\nCASE \r\n  WHEN [DateOfBirth] IS NULL THEN NULL\r\n  ELSE DATEDIFF(year, [DateOfBirth], GETUTCDATE())\r\n       - CASE WHEN DATEADD(year, DATEDIFF(year, [DateOfBirth], GETUTCDATE()), [DateOfBirth]) > GETUTCDATE() THEN 1 ELSE 0 END\r\nEND", false);
 
                     b.Property<string>("AspNetUserId")
                         .IsRequired()

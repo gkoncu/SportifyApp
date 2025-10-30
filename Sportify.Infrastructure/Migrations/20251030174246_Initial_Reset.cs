@@ -148,7 +148,7 @@ namespace Sportify.Infrastructure.Migrations
                     LastName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     FullName = table.Column<string>(type: "nvarchar(201)", maxLength: 201, nullable: false, computedColumnSql: "LTRIM(RTRIM(COALESCE([FirstName],'') + CASE WHEN LEN(COALESCE([LastName],''))>0 THEN ' ' + [LastName] ELSE '' END))", stored: true),
                     DateOfBirth = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    Age = table.Column<int>(type: "int", nullable: true, computedColumnSql: "\r\nCASE \r\n  WHEN [DateOfBirth] IS NULL THEN NULL\r\n  ELSE DATEDIFF(year, [DateOfBirth], GETUTCDATE())\r\n       - CASE WHEN DATEADD(year, DATEDIFF(year, [DateOfBirth], GETUTCDATE()), [DateOfBirth]) > GETUTCDATE() THEN 1 ELSE 0 END\r\nEND", stored: true),
+                    Age = table.Column<int>(type: "int", nullable: true, computedColumnSql: "\r\nCASE \r\n  WHEN [DateOfBirth] IS NULL THEN NULL\r\n  ELSE DATEDIFF(year, [DateOfBirth], GETUTCDATE())\r\n       - CASE WHEN DATEADD(year, DATEDIFF(year, [DateOfBirth], GETUTCDATE()), [DateOfBirth]) > GETUTCDATE() THEN 1 ELSE 0 END\r\nEND", stored: false),
                     Tckn = table.Column<string>(type: "nvarchar(11)", maxLength: 11, nullable: true),
                     Branch = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     Team = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),

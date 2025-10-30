@@ -427,7 +427,7 @@ namespace Sportify.Infrastructure.Migrations
                     b.Property<int?>("Age")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("int")
-                        .HasComputedColumnSql("\r\nCASE \r\n  WHEN [DateOfBirth] IS NULL THEN NULL\r\n  ELSE DATEDIFF(year, [DateOfBirth], GETUTCDATE())\r\n       - CASE WHEN DATEADD(year, DATEDIFF(year, [DateOfBirth], GETUTCDATE()), [DateOfBirth]) > GETUTCDATE() THEN 1 ELSE 0 END\r\nEND", true);
+                        .HasComputedColumnSql("\r\nCASE \r\n  WHEN [DateOfBirth] IS NULL THEN NULL\r\n  ELSE DATEDIFF(year, [DateOfBirth], GETUTCDATE())\r\n       - CASE WHEN DATEADD(year, DATEDIFF(year, [DateOfBirth], GETUTCDATE()), [DateOfBirth]) > GETUTCDATE() THEN 1 ELSE 0 END\r\nEND", false);
 
                     b.Property<string>("AspNetUserId")
                         .IsRequired()
