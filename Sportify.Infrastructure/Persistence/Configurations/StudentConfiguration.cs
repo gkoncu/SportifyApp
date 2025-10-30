@@ -11,8 +11,8 @@ namespace Sportify.Infrastructure.Persistence.Configurations
             b.HasKey(x => x.Id);
 
             b.Property(x => x.AspNetUserId)
-                .IsRequired()
-                .HasMaxLength(64);
+             .IsRequired()
+             .HasMaxLength(64);
 
             b.Property(x => x.FirstName).HasMaxLength(100);
             b.Property(x => x.LastName).HasMaxLength(100);
@@ -21,8 +21,8 @@ namespace Sportify.Infrastructure.Persistence.Configurations
              .HasMaxLength(201)
              .ValueGeneratedOnAddOrUpdate()
              .HasComputedColumnSql(
-                "LTRIM(RTRIM(COALESCE([FirstName],'') + CASE WHEN LEN(COALESCE([LastName],''))>0 THEN ' ' + [LastName] ELSE '' END))",
-                stored: true);
+                 "LTRIM(RTRIM(COALESCE([FirstName],'') + CASE WHEN LEN(COALESCE([LastName],''))>0 THEN ' ' + [LastName] ELSE '' END))",
+                 stored: true);
 
             b.Property(x => x.Age)
              .ValueGeneratedOnAddOrUpdate()
@@ -31,7 +31,7 @@ CASE
   WHEN [DateOfBirth] IS NULL THEN NULL
   ELSE DATEDIFF(year, [DateOfBirth], GETUTCDATE())
        - CASE WHEN DATEADD(year, DATEDIFF(year, [DateOfBirth], GETUTCDATE()), [DateOfBirth]) > GETUTCDATE() THEN 1 ELSE 0 END
-END", stored: true);
+END", stored: false);
 
             b.Property(x => x.Tckn).HasMaxLength(11);
             b.Property(x => x.Branch).HasMaxLength(100);
